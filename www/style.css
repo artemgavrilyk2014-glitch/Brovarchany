@@ -387,3 +387,59 @@ article img {
     max-width: 42%;
   }
 }
+#notice,
+#surface {
+  position: absolute;
+  border-radius: 7px;
+  padding: 8px 12px;
+  box-shadow: 0 4px 18px #070c1426;
+  font-weight: 600;
+}
+#notice {
+  top: 19%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #ffd68a;
+  color: #181f2f;
+  text-align: center;
+  pointer-events: none;
+}
+#surface {
+  right: 2%;
+  bottom: 14%;
+  background: #081019cc;
+  color: #ffda89;
+}
+dialog[data-app] {
+  width: min(94vw, 380px);
+  border: 5px solid #353f50;
+  border-radius: 28px;
+  background: linear-gradient(155deg, #223950, #0d1725);
+  max-height: 90dvh;
+}
+dialog[data-app] article button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 14px;
+  margin: 9px 0;
+  background: #31475d;
+}
+dialog[data-app] article button:hover {
+  background: #45607b;
+}
+dialog[data-app='radar'] article {
+  color: #b8dcff;
+}
+#bridge.closed {
+  background: #a53d39;
+}
+@media (pointer: coarse) {
+  #surface {
+    bottom: 125px;
+    font-size: 10px;
+  }
+  #touch button {
+    padding: 14px clamp(6px, 2.3vw, 24px);
+  }
+}

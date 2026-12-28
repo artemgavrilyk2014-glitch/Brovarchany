@@ -54,10 +54,12 @@
         </div>
         <div><strong id="trip"></strong><span id="nav"></span></div>
       </div>
+      <output id="notice" hidden></output><span id="surface"></span>
       <button id="home">☰ Гараж</button><output id="speed"></output
       ><output id="sub"></output>
       <div id="touch">
         <button data-key="KeyA">◀</button><button data-key="KeyD">▶</button
+        ><button data-key="Space">Ручник</button
         ><button data-key="KeyS">Гальмо</button
         ><button data-key="KeyW">Газ</button>
       </div>
@@ -73,11 +75,15 @@
       accept=".mp3,.wav,audio/mpeg,audio/wav"
       hidden
     />
+    <input type="file" id="restore" accept=".json,application/json" hidden />
     <audio id="player" loop></audio>
     <div id="error"></div>
     <script src="three.min.js"></script>
     <script src="save.js"></script>
+    <script src="route.js"></script>
     <script src="scene.js"></script>
+    <script src="sound.js"></script>
+    <script src="trip.js"></script>
     <script src="game.js"></script>
   </body>
 </html>

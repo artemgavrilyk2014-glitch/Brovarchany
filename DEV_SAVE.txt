@@ -1,6 +1,5 @@
-БРОВАРЧАНИ 1.0 • Етап 1
-Точка зупинки — www/game.js, drive(dt) і frame(now). Від гаража до фінішу можна доїхати.
-www/scene.js — scene, camera, rig, world, chunks, road(d), vehicle, fleet, cab, wheel, arms, blades, snow, beam, rear, rt.
-www/game.js — data, driving, mode, view, distance (м), elapsed (с), speed (км/год), lane, slide, steer, light, wiping, opened, alert, fast.
-www/save.js — migrate, saveVersion 2, money, garage (індекси), car, paint, distance, score, weather, passenger.
-Далі — незалежна фізика авто, вільні перехрестя, трафік, окремі ракурси дзеркал, профілювання на пристроях.
+БРОВАРЧАНИ 1.0 • Етап 2
+www/index.html — одна завершена сторінка. game.js — start, drive, frame, telemetry, hud, persist.
+route.js — turns, stops, heading, surfaceAt, acceleration. scene.js — chunks, cull, patrol, gates, props.
+trip.js — advance, positions, scheduledAlert, alertLeft, gateLift, penaltyClock, messages, phone.
+sound.js — audioContext, rpm, voice. save.js — migrate, saveVersion 2. Android — native/MainActivity.java.

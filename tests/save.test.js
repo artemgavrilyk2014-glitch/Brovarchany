@@ -11,3 +11,13 @@ test('reject invalid saves', () => {
   assert.throws(() => migrate({ saveVersion: 3 }))
   assert.throws(() => migrate({ garage: 'oops' }))
 })
+test('import rejects invalid models, colors and balances', () => {
+  for (const item of [
+    { car: 10 },
+    { paint: 42 },
+    { garage: [-1] },
+    { money: -2 },
+    { distance: Infinity },
+  ])
+    assert.throws(() => migrate(item))
+})

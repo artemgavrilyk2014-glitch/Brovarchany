@@ -245,29 +245,19 @@ function car(index) {
 }
 const world = group(scene),
   chunks = [],
-  gates = [],
-  finish = 5880
-function road(d) {
-  return 23 * Math.cos(d / 165) + 38 * Math.cos(Math.max(0, d - 360) / 240) - 61
-}
-function heading(d) {
-  return Math.atan2(road(d + 1) - road(d - 1), 2)
+  gates = []
+function onRoad(o, d, lane = 0, y = 0) {
+  const a = heading(d)
+  o.position.set(
+    coordinate(routeX, d) + lane * Math.cos(a),
+    y,
+    coordinate(routeZ, d) + lane * Math.sin(a),
+  )
+  o.rotation.y = -a
+  return o
 }
 const snowColor = '#b6c9e0',
   amber = '!#ffda92'
-const signs = [
-  'ТЕРМІНАЛ',
-  'ФОКСТРОТ',
-  'ЕПІЦЕНТР',
-  'КАВА',
-  "McDonald's",
-  'КРАМНИЦЯ',
-  'VARUS',
-  'АТБ',
-  'АВРОРА',
-  'ПАРК ПЕРЕМОГИ',
-  'Грушевського × Героїв Небесної Сотні',
-]
 const colors = [
   '#55edff',
   '#ff8039',
@@ -305,27 +295,34 @@ function district(start) {
   const p = group(world),
     river = start >= 4800 && start < 5600
   chunks.push(p)
-  box(
-    p,
-    river ? '#254560' : snowColor,
-    road(start),
-    river ? -5 : -0.31,
-    -start - 100,
-    700,
-    0.5,
-    201,
-  )
+  const bounds = (p.userData.bounds = new T.Box3())
+  const point = new T.Vector3()
   for (let d = start; d < start + 200; d += 10) {
-    const x = road(d),
-      a = heading(d)
+    const x = routeX[d],
+      a = heading(d),
+      first = p.children.length
+    bounds.expandByPoint(point.set(x, 0, routeZ[d]))
+    const curve = Math.abs(heading(d + 5) - heading(d - 5)) > 0.01
+    box(
+      p,
+      river ? '#254560' : snowColor,
+      x,
+      river ? -5 : -0.31,
+      -d,
+      river ? 650 : 160,
+      0.5,
+      curve ? 26 : 10.05,
+    )
     function strip(c, lane, y, w, h, len = 10.36) {
       const m = box(p, c, x + lane, y, -d, w, h, len)
-      m.rotation.y = -a
+      if (curve && len > 10) m.scale.z = 12.1
       return m
     }
-    strip('#343e50', 0, -0.106, 16, 0.21)
+    strip(d >= 4800 && d < 5100 ? '#687e97' : '#343e50', 0, -0.106, 16, 0.21)
     strip(snowColor, 0, 0.01, 0.125, 0.012, 5)
     for (const s of [-1, 1]) {
+      strip('#8793a4', s * 5, 0, 1.5, 0.012)
+      strip(snowColor, s * 6.65, 0.042, 1.9, 0.1)
       strip(snowColor, s * 7.4, 0.02, 0.16, 0.02)
       strip(snowColor, s * 8, 0.17, 0.52, 0.34)
       if (d % 40 === 0) {
@@ -352,7 +349,10 @@ function district(start) {
         ).rotation.x = (d % 100 < 50 ? -1 : 1) * 0.88
         continue
       }
-      if ((d >= 1480 && d < 4240) || (d >= 900 && d < 1000 && s === 1)) {
+      if (
+        (d >= 1480 && d < 4240) ||
+        (((d >= 400 && d < 500) || (d >= 1000 && d < 1100)) && s === 1)
+      ) {
         for (let j = 0; j < 6; j++) {
           const z = -d + Math.sin(j * 43 + d) * 5,
             X = x + s * (13 + j * 7 + Math.cos(d + j) * 4),
@@ -361,7 +361,7 @@ function district(start) {
           mesh(p, pine, '#21414a', X, h * 0.73, z, 2.3, h, 2.3)
           mesh(p, pine, snowColor, X, h * 0.9, z, 2, h * 0.83, 2)
         }
-      } else if (d % 40 === 0) {
+      } else if (!curve && d % 40 === 0) {
         const h = 12 + Math.abs(16 * Math.sin(d + 3 * s)),
           X = x + s * 27
         box(p, '#68758a', X, h / 2, -d, 15, h, 32)
@@ -374,9 +374,9 @@ function district(start) {
           }
       }
     }
-    if (d % 100 === 40 && d < 1100) {
+    if (d % 100 === 40 && d < 1400) {
       const i = Math.floor(d / 100),
-        s = i % 2 ? 1 : -1,
+        s = i === 9 || i === 13 ? -1 : i % 2 ? 1 : -1,
         X = x + s * 15
       box(p, black, X, 3, -d, 12, 6, 9)
       box(p, snowColor, X, 6, -d, 12.4, 0.35, 9.3)
@@ -384,12 +384,25 @@ function district(start) {
       for (let j = -4; j <= 4; j += 2)
         box(p, amber, X + j, 1.6, 4.55 - d, 1.6, 2.6, 0.06)
     }
+    for (let k = first; k < p.children.length; k++) {
+      const m = p.children[k],
+        dx = m.position.x - x,
+        dz = m.position.z + d
+      m.position.x = x + dx * Math.cos(a) - dz * Math.sin(a)
+      m.position.z = routeZ[d] + dx * Math.sin(a) + dz * Math.cos(a)
+      m.rotateOnWorldAxis(upAxis, -a)
+    }
   }
+  bounds.expandByScalar(60)
   batch(p)
+  p.updateMatrixWorld(true)
+  p.traverse((o) => (o.matrixAutoUpdate = false))
 }
+const upAxis = new T.Vector3(0, 1, 0)
 for (let d = 0; d < 6000; d += 200) district(d)
 for (const s of [-1, 1]) {
-  const pivot = group(world, road(4780) + s * 7.6, 1, -4780)
+  const base = onRoad(group(world), bridgeAt, s * 7.6, 1)
+  const pivot = group(base)
   gates.push(pivot)
   for (let j = 0; j < 10; j++)
     box(
@@ -591,7 +604,7 @@ function glassUpdate(angle, weather, active) {
   }
   if (active) {
     wet.globalCompositeOperation = 'destination-out'
-    for (const x of [145, 422]) {
+    for (let x = 145; x <= 422; x += 277) {
       wet.beginPath()
       wet.moveTo(x, 294)
       wet.arc(x, 294, 291, -1.57 - angle - 0.39, -1.57 - angle + 0.39)
@@ -601,3 +614,51 @@ function glassUpdate(angle, weather, active) {
   }
   texture.needsUpdate = true
 }
+const frustum = new T.Frustum(),
+  clipMatrix = new T.Matrix4()
+function cull(cam) {
+  cam.updateMatrixWorld()
+  clipMatrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+  frustum.setFromProjectionMatrix(clipMatrix)
+  for (let i = 0; i < chunks.length; i++) {
+    const chunk = chunks[i]
+    chunk.visible =
+      Math.abs(i * 200 + 100 - distance) < (fast ? 320 : 420) &&
+      frustum.intersectsBox(chunk.userData.bounds)
+  }
+}
+function utility(p, c) {
+  const truck = group(p)
+  box(truck, c, 0, 0.73, 0, 2, 0.83, 4.4)
+  box(truck, glass, 0, 1.37, 0.15, 1.86, 0.66, 2.4)
+  box(truck, c, 0, 1.74, 0.15, 1.94, 0.12, 2.57)
+  for (const s of [-1, 1]) {
+    box(truck, red, 0.73 * s, 0.8, 2.22, 0.41, 0.16, 0.06)
+    for (const t of [-1, 1])
+      mesh(truck, tube, black, s, 0.41, t * 1.48, 0.41, 0.25, 0.41).rotation.z =
+        PI / 2
+  }
+  return truck
+}
+const patrol = onRoad(utility(world, '#eef4ff'), 4785)
+patrol.rotation.y += PI / 2
+box(patrol, '!#1652cc', -1.01, 0.81, 0, 0.05, 0.34, 4.36)
+const badge = print(patrol, 'ПАТРУЛЬ', '#ffffff', -1.045, 0.81, 0, 2.8, 0.33)
+badge.rotation.y = -PI / 2
+const flashBlue = box(patrol, '!#2686ff', 0, 2.03, 0.43, 0.68, 0.5, 0.85)
+const flashRed = box(patrol, red, 0, 2.03, -0.43, 0.68, 0.5, 0.85)
+const checkpoint = group(world),
+  wreck = group(world),
+  plow = utility(world, '#f38a28'),
+  icePatch = group(world)
+for (let i = 0; i < 8; i++)
+  box(checkpoint, i % 2 ? red : white, i * 0.7 - 2.45, 0.88, 0, 0.7, 0.44, 0.28)
+for (const x of [-2, 2]) box(checkpoint, metal, x, 0.5, 0, 0.15, 1, 0.14)
+utility(wreck, '#a63325').rotation.y = 0.68
+const second = utility(wreck, '#aec3db')
+second.position.z = -4
+second.rotation.y = -0.54
+box(plow, '#ffc447', 0, 0.48, -2.66, 3.55, 0.92, 0.26).rotation.y = 0.18
+box(plow, amber, 0, 1.98, 0, 0.4, 0.4, 0.4)
+box(icePatch, '#789cb9', 0, 0.024, 0, 11.2, 0.016, 84)
+const props = [checkpoint, wreck, plow, icePatch]

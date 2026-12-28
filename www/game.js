@@ -2,15 +2,15 @@ const preferences = window.Capacitor?.Plugins?.Preferences,
   key = 'brovarchany'
 const disk = window.disk || {
   async load() {
-    const value = preferences
-      ? (await preferences.get({ key })).value
-      : localStorage.getItem(key)
+    const value =
+      (preferences && (await preferences.get({ key })).value) ||
+      localStorage.getItem(key)
     return value ? JSON.parse(value) : {}
   },
   async save(data) {
     const value = JSON.stringify(data)
     if (preferences) await preferences.set({ key, value })
-    else localStorage.setItem(key, value)
+    localStorage.setItem(key, value)
   },
 }
 let data,
@@ -59,6 +59,7 @@ function button(parent, title, action, selected = false) {
   return b
 }
 function panel(title, copy = '') {
+  delete dialog.dataset.app
   document.querySelector('h2').textContent = title
   article.textContent = copy
   if (!dialog.open) dialog.showModal()
@@ -72,6 +73,7 @@ function say(line) {
   log(line)
   if (!data.passenger) return
   $('sub').textContent = line
+  voice(line)
   subtitle = 4
 }
 function saves() {
@@ -90,7 +92,18 @@ function saves() {
     if (!$('error').textContent)
       article.textContent = 'Збережено на цьому пристрої'
   })
-  button(article, 'Експорт JSON', () => {
+  button(article, 'Імпорт JSON', () => $('restore').click())
+  button(article, 'Експорт JSON', async () => {
+    if (window.Capacitor?.isNativePlatform()) {
+      try {
+        await Capacitor.Plugins.SaveFile.exportJson({
+          value: JSON.stringify(data),
+        })
+      } catch (e) {
+        article.textContent = e.message
+      }
+      return
+    }
     const a = document.createElement('a')
     a.href = URL.createObjectURL(
       new Blob([JSON.stringify(data)], { type: 'application/json' }),
@@ -99,6 +112,41 @@ function saves() {
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 2000)
   })
+}
+$('restore').onchange = async (e) => {
+  const file = e.target.files[0]
+  e.target.value = ''
+  if (!file) return
+  try {
+    if (file.size > 1000000) throw Error('Завеликий файл')
+    const raw = JSON.parse(await file.text())
+    if (
+      !raw ||
+      !(('money' in raw || 'cash' in raw) && ('garage' in raw || 'cars' in raw))
+    )
+      throw Error('Бракує даних')
+    const next = migrate(raw)
+    panel(
+      'Замінити прогрес?',
+      next.money + ' ₴ • Авто в гаражі ' + next.garage.length + '\n',
+    )
+    button(article, 'Підтвердити імпорт', async () => {
+      await queue
+      try {
+        await disk.save(next)
+        data = next
+        distance = finish
+        dialog.close()
+        changeScene(false)
+        refresh()
+      } catch (e) {
+        article.textContent = e.message
+      }
+    })
+    button(article, 'Скасувати', saves)
+  } catch {
+    panel('Імпорт', 'Некоректний JSON або несумісна версія. Прогрес збережено.')
+  }
 }
 function modes() {
   panel('Заїзд', 'Бровари  →  Правий берег Києва  •  5.88 км\n')
@@ -128,7 +176,7 @@ function photo() {
   gallery()
 }
 function gallery() {
-  panel('Фотографії', photos.length ? '' : 'Зробіть знімок клавішею P')
+  panel('Фотографії', photos.length ? '' : 'Зробіть знімок клавішею F2')
   for (const src of photos) {
     const a = document.createElement('a'),
       img = new Image()
@@ -338,6 +386,10 @@ function resize() {
 window.onresize = resize
 function changeScene(run) {
   driving = run
+  if (!run) {
+    soundUpdate(false)
+    window.speechSynthesis?.cancel()
+  }
   $('garage').hidden = run
   $('drive').hidden = !run
   studio.visible = !run
@@ -357,15 +409,19 @@ function changeScene(run) {
 }
 function start(m, resume = false) {
   dialog.close()
-  if (!resume || distance >= finish) {
+  setupSound()
+  if (!resume || distance >= finish || !scheduledAlert) {
+    wet.clearRect(0, 0, pane.width, pane.height)
+    activeIncident = -1
+    rpm = 850
     distance = elapsed = speed = slide = steer = 0
     lane = 2
-    opened = alert = false
+    resetTrip()
     lastHit = -10
   }
   mode = m
   view = 0
-  ticks = 0
+  ticks = frames = frameTime = 0
   changeScene(true)
   say('Їдемо до Києва. Обережно, слизько!')
   hud()
@@ -386,7 +442,9 @@ $('lamp').onclick = () => {
 $('bridge').onclick = () =>
   panel(
     'Міст на Правий берег',
-    opened ? 'Проїзд відкрито' : 'Шлагбаум відкриється за 80 м до мосту',
+    opened
+      ? 'Проїзд відкрито'
+      : 'Проїзд закритий • чекайте на відбій у Telegram',
   )
 $('career').onclick = () =>
   panel(
@@ -403,25 +461,12 @@ $('story').onclick = moments
 $('saves').onclick = saves
 $('talk').onclick = () => {
   data.passenger = !data.passenger
+  if (!data.passenger) window.speechSynthesis?.cancel()
   $('sub').textContent = ''
   hud()
   persist()
 }
-$('phone').onclick = () => {
-  panel(
-    'Telegram • ігровий чат',
-    'Бровари | Дорога\n' +
-      (alert
-        ? 'Тривога. Знайдіть безпечне місце.'
-        : 'Повідомлень про тривогу немає.') +
-      '\n',
-  )
-  button(article, alert ? 'Відбій' : 'Симуляція тривоги', () => {
-    alert = !alert
-    dialog.close()
-    say(alert ? 'Тривога! Зупинись біля укриття.' : 'Відбій, можемо їхати.')
-  })
-}
+$('phone').onclick = phone
 $('music').onclick = () => {
   panel('Музика')
   button(article, 'Вибрати MP3 або WAV', () => $('track').click())
@@ -437,6 +482,7 @@ $('track').onchange = async (e) => {
   const file = e.target.files[0],
     p = $('player')
   if (!file) return
+  e.target.value = ''
   if (p.src) URL.revokeObjectURL(p.src)
   p.src = URL.createObjectURL(file)
   try {
@@ -447,9 +493,19 @@ $('track').onchange = async (e) => {
   }
 }
 window.onkeydown = (e) => {
-  if (dialog.open || e.repeat) return
+  if (driving && e.code === 'Space' && !dialog.open) e.preventDefault()
+  if (e.repeat) return
+  if (dialog.open) {
+    if (e.code === 'KeyP' && dialog.dataset.app) dialog.close()
+    return
+  }
   keys.add(e.code)
-  if (e.code === 'KeyP') photo()
+
+  if (e.code === 'F2') {
+    e.preventDefault()
+    photo()
+  }
+  if (e.code === 'KeyP' && driving) phone()
   if (!driving) return
   if (e.code === 'KeyC') $('cam').click()
   if (e.code === 'Escape') $('home').click()
@@ -464,8 +520,15 @@ for (const b of document.querySelectorAll('[data-key]')) {
   b.onlostpointercapture = () => keys.delete(b.dataset.key)
 }
 document.onvisibilitychange = () => {
-  if (document.hidden && data) persist()
+  if (document.hidden && data) {
+    keys.clear()
+    persist()
+    soundUpdate(false)
+    audioContext?.suspend()
+  } else if (driving) audioContext?.resume()
 }
+const speedLabels = Array.from({ length: 209 }, (_, i) => i + ' км/год')
+let shownSpeed = -1
 function hud() {
   $('trip').textContent =
     ((finish - distance) / 1000).toFixed(2) +
@@ -473,14 +536,22 @@ function hud() {
     Math.floor(elapsed) +
     ' с'
   $('nav').textContent =
-    distance < 460
-      ? "Київська → Поворот наліво біля McDonald's"
-      : distance < 1500
-        ? 'Парк Перемоги → Київ'
-        : distance < 4800
-          ? 'Траса → Міст через Дніпро'
-          : 'Дніпро → Правий берег'
-  $('speed').textContent = Math.round(speed) + ' км/год'
+    activeIncident < 0 ? navigation(distance) : incidents[activeIncident]
+  $('surface').textContent =
+    surfaces[surface] +
+    (keys.has('Space') ? ' • Ручник' : '') +
+    (mode
+      ? alert
+        ? ' • Штраф на паузі'
+        : ' • ' +
+          Math.max(0, Math.ceil(190 - penaltyClock)) +
+          ' с • −' +
+          fee() +
+          ' ₴'
+      : '')
+  $('bridge').textContent = opened ? 'Міст' : 'Міст ×'
+  $('bridge').classList.toggle('closed', !opened)
+  $('speed').textContent = speedLabels[Math.round(speed)]
   $('talk').textContent = 'Пасажирка ' + (data.passenger ? '✓' : '×')
   $('lamp').textContent = 'Фари · ' + lights[light]
 }
@@ -492,66 +563,33 @@ let frames = 0,
 function drive(dt) {
   elapsed += dt
   dirtyTime += dt
-  const gas = keys.has('KeyW') || keys.has('ArrowUp'),
-    brake = keys.has('KeyS') || keys.has('ArrowDown')
-  const direction =
-    Number(keys.has('KeyD') || keys.has('ArrowRight')) -
-    Number(keys.has('KeyA') || keys.has('ArrowLeft'))
-  steer += (direction - steer) * (1 - Math.exp(-7 * dt))
-  const before = speed
-  speed = Math.max(
-    0,
-    Math.min(208, speed + dt * (brake ? -48 : gas ? 25 - speed * 0.099 : -9)),
-  )
-  if (before < 130 && speed >= 130) say('Уже 130! Скинь швидкість, будь ласка.')
-  const grip = data.weather === 1 ? 1.45 : 4
-  const drift = slide
-  slide += (steer * speed * 0.062 - slide) * (1 - Math.exp(-grip * dt))
-  if (Math.abs(slide) > 5 && Math.abs(drift) <= 5)
-    say('Нас заносить! Тримай кермо!')
-  lane += slide * dt
-  if (Math.abs(lane) > 6.55) {
-    lane = Math.sign(lane) * 6.5
-    slide *= -0.45
-    speed *= 0.65
-    if (elapsed - lastHit > 2) {
-      say('Ой! Зачепили відбійник.')
-      lastHit = elapsed
-    }
+  if (!alert) penaltyClock += dt
+  const moved = advance(dt)
+  if (shownSpeed !== Math.round(speed)) {
+    shownSpeed = Math.round(speed)
+    $('speed').textContent = speedLabels[shownSpeed]
   }
-  const moved = Math.min(finish - distance, (speed * dt) / 3.6)
-  data.distance += moved
-  distance += moved
-  if (dirtyTime > 10) {
-    dirtyTime = 0
-    persist()
-  }
-  if (distance >= 4700 && !opened) {
-    opened = true
-    say('Міст відкритий, їдемо на Правий берег!')
-  }
-  gates[0].rotation.z = opened ? 1.48 : 0
-  gates[1].rotation.z = opened ? -1.48 : 0
+
   if (distance >= finish) {
-    data.money += mode ? 500 : 0
-    data.score += Math.round(10000 / Math.max(1, elapsed))
+    const reward = mode ? 500 - fee() : 0
+    data.money += reward
+    data.score += Math.round(10000 / Math.max(1, penaltyClock))
     if (!data.garage.includes(data.car)) data.garage.push(data.car)
     log('Фініш')
     $('home').click()
     panel(
       'Правий берег • Фініш',
-      Math.floor(elapsed) + ' с' + (mode ? '   +500 ₴' : ''),
+      Math.floor(elapsed) + ' с' + (mode ? '   +' + reward + ' ₴' : ''),
     )
     return
   }
   if (subtitle > 0 && (subtitle -= dt) <= 0) $('sub').textContent = ''
-  const x = road(distance) + lane,
-    a = heading(distance),
+  const a = heading(distance),
     sin = Math.sin(a),
     cos = Math.cos(a)
-  for (let j = 0; j < chunks.length; j++)
-    chunks[j].visible = Math.abs(j * 200 + 100 - distance) < (fast ? 285 : 385)
-  rig.position.set(x, 0, -distance)
+  const x = coordinate(routeX, distance) + lane * cos,
+    z = coordinate(routeZ, distance) + lane * sin
+  rig.position.set(x, 0, z)
   rig.rotation.y = -a
   beam.intensity = light === 0 ? 0 : light === 1 ? 2 : 4
   beam.distance = light === 1 ? 42 : 85
@@ -562,19 +600,22 @@ function drive(dt) {
   hood.visible = view === 1
   vehicle.position.copy(rig.position)
   vehicle.rotation.y = -a - slide * 0.015
-  for (const m of front) m.rotation.y = -steer * 0.37
+  for (let i = 0; i < front.length; i++) front[i].rotation.y = -steer * 0.37
   const offset = view === 2 ? -7 : view === 1 ? 0.82 : 0
   camera.position.set(
     x + offset * sin,
     view === 2 ? 3.28 : 1.43,
-    -distance - offset * cos,
+    z - offset * cos,
   )
   camera.rotation.set(view === 2 ? -0.21 : -0.042, -a, -slide * 0.003, 'YXZ')
+  if (wiping) phase = (phase + dt * 5) % (PI * 2)
+  else phase = Math.max(0, phase - dt * 8)
   if (view === 0) {
     wheel.rotation.z = -steer * 1.35
     speedNeedle.rotation.z = 2.28 - (speed * 4.56) / 220
-    rpmNeedle.rotation.z = 2.28 - (0.85 + (speed % 47) * 0.116) * 0.57
-    for (const arm of arms) {
+    rpmNeedle.rotation.z = 2.28 - rpm * 0.00057
+    for (let i = 0; i < arms.length; i++) {
+      const arm = arms[i]
       arm.end
         .copy(arm.hand.position)
         .multiplyScalar(0.73)
@@ -585,27 +626,30 @@ function drive(dt) {
       arm.arm.scale.y = delta.length() * 0.9
       arm.arm.quaternion.setFromUnitVectors(up, delta.normalize())
     }
-    if (wiping) phase = (phase + dt * 5) % (PI * 2)
-    else phase = Math.max(0, phase - dt * 8)
     const angle = -0.6 - 0.86 * Math.cos(phase)
     blades[0].rotation.z = blades[1].rotation.z = angle
     if (ticks % 3 === 0) glassUpdate(angle, data.weather, wiping || phase > 0)
     if (ticks === 1 || ticks % (fast ? 12 : 5) === 0) {
-      rear.position.set(x, 1.6, -distance)
+      rear.position.set(x, 1.6, z)
       rear.rotation.y = PI - a
       camera.visible = false
+      cull(rear)
       renderer.setRenderTarget(rt)
       renderer.render(scene, rear)
       renderer.setRenderTarget(null)
       camera.visible = true
     }
   }
+  cull(camera)
   snow.visible = data.weather === 0
   if (snow.visible) {
     snow.position.copy(camera.position)
     for (let j = 0; j < flakes.length; j += 3) {
       flakes[j + 1] -= dt * 6
-      flakes[j + 2] += moved
+      flakes[j] -= moved * sin
+      flakes[j + 2] += moved * cos
+      if (flakes[j] < -25) flakes[j] += 50
+      if (flakes[j] > 25) flakes[j] -= 50
       if (flakes[j + 1] < -3) flakes[j + 1] += 28
       if (flakes[j + 2] > 25) flakes[j + 2] -= 50
     }
@@ -616,26 +660,50 @@ function frame(now) {
   const duration = now - last
   last = now
   requestAnimationFrame(frame)
-  if (dialog.open || document.hidden) return
-  if (!driving) return
+  if (document.hidden || !driving) return
+  const dt = Math.min(0.1, duration / 1000)
+  updateRadar(dt)
+  soundUpdate(!dialog.open)
+  if (dialog.open) return
   ticks++
   frames++
   frameTime += duration
-  drive(Math.min(0.08, duration / 1000))
-  if (frameTime >= 300) {
+  drive(dt)
+  renderer.render(scene, camera)
+}
+let samples = 0
+function telemetry() {
+  if (!driving || document.hidden || dialog.open || !frames) return
+  if (dirtyTime >= 10) {
+    dirtyTime = 0
+    persist()
+  }
+  if (frameTime >= 250) {
     const ms = frameTime / frames
     $('fps').textContent =
       (1000 / ms).toFixed(1) + ' FPS · ' + ms.toFixed(1) + 'ms'
     hud()
+    if (fast && ++samples >= 4) {
+      samples = 0
+      const ratio = renderer.getPixelRatio()
+      const max = Math.min(1, 1100 / innerWidth)
+      const next =
+        ms > 20
+          ? Math.max(max * 0.62, ratio * 0.9)
+          : ms < 15
+            ? Math.min(max, ratio * 1.05)
+            : ratio
+      if (next !== ratio) renderer.setPixelRatio(next)
+    }
     frameTime = frames = 0
   }
-  renderer.render(scene, camera)
 }
 async function init() {
   data = migrate(await disk.load())
   if (!models[data.car]) data.car = 0
   changeScene(false)
   refresh()
+  setInterval(telemetry, 300)
   requestAnimationFrame(frame)
 }
 init().catch((e) => {
