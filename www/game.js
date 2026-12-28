@@ -170,7 +170,7 @@ function modes() {
   })
 }
 function photo() {
-  renderer.render(scene, camera)
+  renderView()
   photos.unshift($('view').toDataURL('image/jpeg', 0.9))
   photos.length = Math.min(8, photos.length)
   gallery()
@@ -403,6 +403,7 @@ function changeScene(run) {
   keys.clear()
   cab.visible = hood.visible = false
   vehicle.visible = true
+  rearGlow.visible = false
   vehicle.position.set(0, 0, 0)
   vehicle.rotation.set(0, 0, 0)
   for (const m of front) m.rotation.y = 0
@@ -413,7 +414,7 @@ function start(m, resume = false) {
   setupSound()
   if (!resume || distance >= finish || !scheduledAlert) {
     wet.clearRect(0, 0, pane.width, pane.height)
-    for (let i = 0; i < 36; i++) glassUpdate(0, data.weather, false)
+    for (let i = 0; i < 54; i++) glassUpdate(0, data.weather, false)
     activeIncident = -1
     rpm = 850
     distance = elapsed = speed = slide = steer = 0
@@ -432,7 +433,7 @@ $('home').onclick = () => {
   changeScene(false)
   refresh()
 }
-$('cam').onclick = () => (view = (view + 1) % 3)
+$('cam').onclick = () => (view = (view + 2) % 3)
 $('wipe').onclick = () => {
   wiping = !wiping
   $('wipe').classList.toggle('on', wiping)
@@ -516,10 +517,15 @@ window.onkeyup = (e) => keys.delete(e.code)
 window.onblur = () => keys.clear()
 for (const b of document.querySelectorAll('[data-key]')) {
   b.onpointerdown = (e) => {
+    e.preventDefault()
+    b.classList.add('pressed')
     b.setPointerCapture(e.pointerId)
     keys.add(b.dataset.key)
   }
-  b.onlostpointercapture = () => keys.delete(b.dataset.key)
+  b.onlostpointercapture = b.onpointercancel = () => {
+    b.classList.remove('pressed')
+    keys.delete(b.dataset.key)
+  }
 }
 document.onvisibilitychange = () => {
   if (document.hidden && data) {
@@ -565,6 +571,60 @@ let frames = 0,
   last = 0,
   ticks = 0,
   dirtyTime = 0
+let chaseAngle = 0,
+  chaseOffset = 0,
+  chasePitch = 0,
+  previousView = -1
+function aimCamera(dt, a, x, z) {
+  const cut = previousView !== view || ticks === 1
+  previousView = view
+  const chase = view === 2
+  const follow = cut ? 1 : 1 - Math.exp(-dt * 6)
+  const baseAngle = a - yawRate * 0.24
+  chaseAngle +=
+    Math.atan2(
+      Math.sin(baseAngle - chaseAngle),
+      Math.cos(baseAngle - chaseAngle),
+    ) * follow
+  chaseOffset +=
+    (Math.max(-0.85, Math.min(0.85, slide * 0.12 + steer * 0.49)) -
+      chaseOffset) *
+    follow
+  const rough = surface === 3 ? 0.038 : surface === 2 ? 0.018 : 0.008
+  const bumps =
+    rough * (Math.sin(distance * 1.4) + Math.sin(distance * 0.61) * 0.65)
+  const len = models[data.car][3],
+    height = models[data.car][4]
+  const radius = chase
+    ? len * 0.53 + 4.12 + speed * 0.006
+    : view === 1
+      ? -0.82
+      : 0
+  const bearing = chase ? chaseAngle : a
+  const shoulder = chase ? chaseOffset : view === 0 ? driverSeat : 0
+  const eye = chase ? height * 0.72 + 1.72 + speed * 0.0015 : 1.43
+  chasePitch += (bumps - chasePitch) * follow
+  camera.position.set(
+    x - radius * Math.sin(bearing) + shoulder * Math.cos(bearing),
+    eye + (chase ? chasePitch : bumps),
+    z + radius * Math.cos(bearing) + shoulder * Math.sin(bearing),
+  )
+  const pitch = chase ? -0.227 - speed * 0.00017 : -0.042 + bumps * 0.28
+  camera.rotation.set(
+    pitch,
+    chase
+      ? -bearing + shoulder * 0.1
+      : -a - yawRate * 0.095 - (view === 0 ? lookRight : 0),
+    chase ? roll * 0.34 : roll,
+    'YXZ',
+  )
+  const targetFov = chase ? 53 + Math.min(7, speed * 0.041) : 65
+  if (Math.abs(camera.fov - targetFov) > 0.04) {
+    camera.fov += (targetFov - camera.fov) * follow
+    camera.updateProjectionMatrix()
+  }
+}
+
 function drive(dt) {
   elapsed += dt
   dirtyTime += dt
@@ -615,7 +675,7 @@ function drive(dt) {
   rig.rotation.y = -a
   beam.intensity = light === 0 ? 0 : light === 1 ? 2 : 4
   beam.distance = light === 1 ? 42 : 85
-  if (cab.visible !== (view === 0))
+  if (previousView !== view || ticks === 1)
     $('drive').classList.toggle('cockpit', view === 0)
   vehicle.visible = view === 2
   cab.visible = view === 0
@@ -623,21 +683,34 @@ function drive(dt) {
   vehicle.position.copy(rig.position)
   vehicle.rotation.set(0, -a, roll, 'YXZ')
   for (let i = 0; i < front.length; i++) front[i].rotation.y = -roadWheel
-  const offset = view === 2 ? -7 : view === 1 ? 0.82 : 0
-  camera.position.set(
-    x + offset * sin,
-    view === 2 ? 3.28 : 1.43,
-    z - offset * cos,
-  )
-  camera.rotation.set(
-    view === 2 ? -0.21 : -0.042,
-    -a - yawRate * 0.095,
-    roll,
-    'YXZ',
-  )
+  aimCamera(dt, a, x, z)
+  const tires = tireSets[data.car]
+  for (let i = 0; i < tires.length; i++)
+    tires[i].rotation.x -=
+      moved / (data.car === 7 || data.car === 8 ? 0.41 : 0.342)
+  updateExterior(dt, light)
   if (wiping) phase = (phase + dt * 5) % (PI * 2)
   else phase = Math.max(0, phase - dt * 8)
   if (view === 0) {
+    lampPass.value =
+      0.14 +
+      0.56 * Math.exp(-(((distance % 40) - 32) ** 2) / 68) +
+      0.17 * Math.exp(-((distance % 40) ** 2) / 42)
+    crossing.value = Math.max(
+      0,
+      1 -
+        Math.min(
+          Math.abs(carsOnRoad[1].d - distance - 6),
+          Math.abs(carsOnRoad[2].d - distance - 6),
+        ) /
+          23,
+    )
+    const vibration = Math.min(1, speed / 100)
+    cab.position.y =
+      0.0012 * vibration * Math.sin(distance * 0.76) +
+      0.0019 * vibration * Math.sin(distance * 0.29)
+    cab.position.x = roll * 0.38
+    cab.rotation.set(0, lookRight + yawRate * 0.055, -roll * 0.48, 'YXZ')
     snowStreaks(speed, data.weather)
     wheel.rotation.z = -steer * 1.24
     speedNeedle.rotation.z = 2.28 - (speed * 4.56) / 220
@@ -646,27 +719,18 @@ function drive(dt) {
       const arm = arms[i]
       arm.end
         .copy(arm.hand.position)
+        .add(arm.wrist)
         .multiplyScalar(wheel.scale.x)
         .applyQuaternion(wheel.quaternion)
         .add(wheel.position)
-      arm.arm.position.lerpVectors(arm.base, arm.end, 0.45)
+      arm.arm.position.lerpVectors(arm.base, arm.end, 0.5)
       delta.subVectors(arm.end, arm.base)
-      arm.arm.scale.y = delta.length() * 0.9
+      arm.arm.scale.y = delta.length()
       arm.arm.quaternion.setFromUnitVectors(up, delta.normalize())
     }
-    const angle = -0.6 - 0.86 * Math.cos(phase)
+    const angle = -0.65 - 0.92 * Math.cos(phase)
     blades[0].rotation.z = blades[1].rotation.z = angle
     if (ticks % 3 === 0) glassUpdate(angle, data.weather, wiping || phase > 0)
-    if (ticks === 1 || ticks % (fast ? 12 : 5) === 0) {
-      rear.position.set(x, 1.6, z)
-      rear.rotation.y = PI - a
-      camera.visible = false
-      cull(rear)
-      renderer.setRenderTarget(rt)
-      renderer.render(scene, rear)
-      renderer.setRenderTarget(null)
-      camera.visible = true
-    }
   }
   cull(camera)
   snow.visible = data.weather === 0
@@ -697,7 +761,7 @@ function frame(now) {
   frames++
   frameTime += duration
   drive(dt)
-  renderer.render(scene, camera)
+  renderView()
 }
 let samples = 0
 function telemetry() {

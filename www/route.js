@@ -17,7 +17,7 @@ const signs = [
   'БРОВАРИ → КИЇВ',
 ]
 const turns = [740, 940, 1340]
-const stops = signs.map((name, i) => [i === 0 ? 96 : 40 + i * 100, name])
+const stops = signs.map((name, i) => [i === 0 ? 119 : 40 + i * 100, name])
 stops.push([bridgeAt, 'Міст через Дніпро'], [finish, 'Київ • Правий берег'])
 function nextStop(d) {
   let i = 0

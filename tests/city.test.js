@@ -28,3 +28,15 @@ test('Blender scenery has valid triangles and palette indices', () => {
     }
   }
 })
+test('driver hand mesh contains finite positions and complete triangles', () => {
+  const [xyz, indices] = JSON.parse(
+    readFileSync('www/grip.js', 'utf8').split('=')[1],
+  )
+  assert.ok(
+    xyz.length > 0 && xyz.length % 3 === 0 && xyz.every(Number.isFinite),
+  )
+  assert.ok(indices.length > 0 && indices.length % 3 === 0)
+  assert.ok(
+    indices.every((i) => Number.isInteger(i) && i >= 0 && i < xyz.length / 3),
+  )
+})

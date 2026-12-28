@@ -63,6 +63,11 @@ def facade(w,y,h,z,spacing):
         x=j*spacing
         block(rng.choice(['b06536','db8a45','ecb967','81432a']),x,y,z,spacing-.09,h,.1)
         block(charcoal,x,y,z+.1,.055,h,.09)
+        block(trim,x-spacing*.47,y,z+.1,.073,h,.16)
+        block(snow,x,y-h*.5,z+.11,spacing,.08,.18)
+        block(light,x,y+h*.37,z+.12,spacing*.67,.057,.1)
+        for j in range(3):
+            block("844724",x,y-h*(.13+.07*j),z+.08,spacing*.78,.048,.09)
         block(trim,x,y+h*.22,z+.1,spacing,.06,.1)
         block('452b23',x,y-h*.37,z+.13,spacing*.76,h*.23,.11)
 
@@ -97,6 +102,8 @@ for floors,name in [(6,'residence'),(12,'tower')]:
                 c=rng.choice([glass,glass,'10131f','a15c32','ffd799','50638a'])
                 block(c,s*(1.2+2.3*j),y,7.26,1.45,1.52,.09)
                 block(charcoal,s*(1.2+2.3*j),y,7.35,.09,1.55,.1)
+                block(snow,s*(1.2+2.3*j),y-.79,7.36,1.62,.11,.26)
+                block(trim,s*(1.2+2.3*j),y+.41,7.34,1.48,.06,.12)
                 block(rng.choice([glass,glass,'c68653','ffe1a1']),s*9.54,y,j*3.3-5,.13,1.48,1.7)
             block(trim,s*5,y-.68,7.75,3.6,.8,1.12)
             block(snow,s*5,y-.23,7.75,3.65,.1,1.23)
@@ -119,6 +126,10 @@ for name,accent in [('diner',gold),('shop',blue)]:
         else:
             block(snow,0,5.72,0,13.7,.24,11.9)
     block(accent,0,3.72,5.92,13.4,.16,.18)
+    block(charcoal,0,3.41,6.21,13.5,.19,1.62)
+    block(snow,0,3.57,6.21,13.6,.14,1.68)
+    for i in range(-3,4):
+        block(light,i*1.8,3.27,6.74,.62,.055,.26)
     bake(name)
 
 block(stone,0,1.9,-9,15,3.8,6)
@@ -143,12 +154,21 @@ for x in [-2,2]:
     block(charcoal,x,.32,.4,.12,.65,.43)
 bake('shelter')
 
-for i in range(5):
-    y=1+i*1.3
-    r=2.6-i*.39
-    cone('142633',0,y,0,r,.01,3.8)
-    cone('61718b',0,y+.44,0,r*.87,.02,3.42)
-cone('372829',0,0,0,.28,.15,4)
+cone('382621',0,0,0,.24,.06,8)
+for layer in range(9):
+    base=1.18+layer*.94
+    span=2.66-layer*.251
+    for branch in range(8):
+        a=branch*pi/4+layer*1.82
+        radius=span*rng.uniform(.83,1.11)
+        def point(length,side,h):
+            return (radius*(length*cos(a)-side*sin(a)),base+span*h,radius*(length*sin(a)+side*cos(a)))
+        drop=rng.uniform(-.28,-.1)
+        solid([point(.02,0,.51),point(.65,.35,.08),point(1,0,drop),point(.65,-.35,.08),point(.58,0,-.15)],
+              [(0,1,2),(0,2,3),(1,4,2),(3,2,4)],rng.choice(['142f32','122329','1e3e42']))
+        solid([point(.03,0,.55),point(.58,.29,.17),point(.88,0,drop+.13),point(.58,-.29,.17),point(.48,0,.39)],
+              [(0,1,4),(1,2,4),(2,3,4),(3,0,4)],rng.choice(['778ca6','b1c5dc','98aec2']))
+cone('92a6b5',0,9.1,0,.56,.005,1.68)
 bake('spruce')
 
 for s in [-1,1]:
