@@ -378,6 +378,159 @@ function ribbon(chunk, start) {
   mesh(chunk, geo, pavement, 0, 0, 0)
 }
 
+const architecture = new T.MeshBasicMaterial({
+  vertexColors: true,
+  side: T.DoubleSide,
+})
+const buildings = {}
+for (const [name, [xyz, colors, faces]] of Object.entries(cityData)) {
+  const positions = [],
+    tints = []
+  for (let i = 0; i < faces.length; i += 4) {
+    const tint = new T.Color(colors[faces[i + 3]])
+    for (let k = 0; k < 3; k++) {
+      const index = 3 * faces[i + k]
+      positions.push(
+        xyz[index] * 0.01,
+        xyz[index + 1] * 0.01,
+        xyz[index + 2] * 0.01,
+      )
+      tints.push(tint.r, tint.g, tint.b)
+    }
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  geo.computeVertexNormals()
+  const normal = geo.attributes.normal
+  for (let i = 0; i < normal.count; i++) {
+    const shade = 0.75 + normal.getY(i) * 0.22 + normal.getZ(i) * 0.14
+    for (let k = 0; k < 3; k++) tints[3 * i + k] *= shade
+  }
+  geo.setAttribute('color', new T.Float32BufferAttribute(tints, 3))
+  buildings[name] = geo
+  delete cityData[name]
+}
+function landmark(p, name, x, z, rotation = 0, size = 1) {
+  const model = mesh(
+    p,
+    buildings[name],
+    architecture,
+    x,
+    0,
+    z,
+    size,
+    size,
+    size,
+  )
+  model.rotation.y = rotation
+  return model
+}
+function blockSide(p, d, x, s, curve) {
+  const park = (d >= 400 && d <= 480) || (d >= 1000 && d <= 1080)
+  const forest = d >= 1480 && d < 4240
+  const service = [1700, 2630, 3680].some((at) => Math.abs(d - at) < 50)
+  if (forest && service && s === 1) {
+    if (d === 1700 || d === 2630 || d === 3680) {
+      landmark(p, 'station', x + 23, -d, -0.5)
+      box(p, '#384155', x + 25, 0.001, -d, 32, 0.02, 46)
+      box(p, '#143a64', x + 11, 3, -d + 13, 3.5, 6, 0.28)
+      print(p, 'АЗС', '#92ecff', x + 11, 5, -d + 13.2, 3, 1.25, '#0f2f58')
+      print(p, '95   58.90', '#fff1ad', x + 11, 3.7, -d + 13.2, 3, 0.8)
+      print(p, 'ДП   56.40', '#a4ffaf', x + 11, 2.8, -d + 13.2, 3, 0.8)
+    }
+    return
+  }
+  if (forest || park || curve) {
+    for (let j = 0; j < (forest ? 5 : 2); j++) {
+      const X = x + s * (14 + j * 7 + Math.sin(d) * 2)
+      landmark(
+        p,
+        'spruce',
+        X,
+        -d + Math.cos(d + j) * 4,
+        0,
+        0.56 + Math.abs(Math.cos(37 * j + d)) * 0.88,
+      )
+    }
+    if (park && d % 20 === 0) {
+      box(p, black, x + s * 11, 1.65, -d, 0.1, 3.3, 0.1)
+      disc(p, amber, x + s * 11, 3.4, -d, 0.33, 0.52)
+    }
+    return
+  }
+  if (d % 30 === 0 && !(s === -1 && d > 60 && d < 120)) {
+    const tall = d >= 5600 || Math.sin(d * s * 0.12) > 0.52
+    landmark(
+      p,
+      tall ? 'tower' : 'residence',
+      x + s * (39 + Math.sin(d * 0.04) * 6),
+      -d,
+      -s * 1.26,
+      0.91,
+    )
+  }
+  if (d % 100 === 0 && d > 0) {
+    landmark(p, 'shelter', x + s * 11, -d, (-s * PI) / 2)
+    box(p, metal, x + s * 9.3, 1.5, -d + 3, 0.08, 3, 0.08)
+    print(p, 'BUS', '#ffffff', x + s * 9.3, 3, -d + 3, 1.15, 0.89, '#1659a7')
+  }
+  if (d % 100 === 70 && s === 1) {
+    landmark(p, 'spruce', x + 13, -d, 0, 0.88)
+    landmark(p, 'spruce', x + 17, -d + 5, 0, 0.61)
+  }
+  if (d % 100 === 30 && s === 1 && d < 600 && Math.floor(d / 100) % 2 === 0) {
+    landmark(p, 'diner', x + 18, -d, -0.46, 0.83)
+    print(
+      p,
+      'КАВА',
+      '#ffdda4',
+      x + 15.76,
+      3.84,
+      -d + 4.52,
+      5,
+      1.18,
+      '#251818',
+    ).rotation.y = -0.46
+  }
+}
+function attraction(p, d, x) {
+  const i = Math.floor(d / 100),
+    s = i === 9 || i === 13 ? -1 : i % 2 ? 1 : -1
+  if (i === 13) {
+    box(p, metal, x - 8, 3, -d, 0.15, 6, 0.15)
+    print(p, 'КИЇВ →', '#fff', x - 8, 5.56, -d + 0.1, 5, 1.7, '#13477e')
+    return
+  }
+  const name =
+    i === 0
+      ? 'terminal'
+      : i === 4 || i === 10
+        ? 'park'
+        : i === 7 || i === 8
+          ? 'diner'
+          : i === 11
+            ? 'residence'
+            : 'shop'
+  const angle = -s * (i === 0 ? 0.2 : 0.42),
+    X = x + s * (i === 0 ? 28 : 18)
+  const depthOffset = i === 0 ? -56 : 0
+  landmark(p, name, X, -d + depthOffset, angle)
+  const depth = i === 0 ? 13.1 : i === 11 ? 8.5 : name === 'park' ? 0.49 : 5.87
+  const width = i === 0 ? 15 : i === 11 ? 17 : 10.7
+  const y = i === 0 ? 7.58 : i === 11 ? 3.68 : name === 'park' ? 5.6 : 4.68
+  print(
+    p,
+    signs[i],
+    colors[i % 9],
+    X + Math.sin(angle) * depth,
+    y,
+    -d + depthOffset + Math.cos(angle) * depth,
+    width,
+    i === 0 ? 3.2 : 1.54,
+    '#111723',
+  ).rotation.y = angle
+}
+
 function district(start) {
   const p = group(world),
     river = start >= 4800 && start < 5600
@@ -431,58 +584,14 @@ function district(start) {
       }
       if (river) {
         strip(metal, s * 8, 1, 0.15, 0.16)
-        if (d % 100 === 0) {
-          box(p, metal, x + s * 8, 10, -d, 1, 30, 1)
-          box(p, red, x + s * 8, 25, -d, 1.1, 0.4, 1.1)
-          box(p, metal, x, 19, -d, 17, 1, 1)
-        }
-        box(
-          p,
-          snowColor,
-          x + s * 8,
-          12 - Math.abs((d % 100) - 50) * 0.24,
-          -d,
-          0.18,
-          0.18,
-          15.8,
-        ).rotation.x = (d % 100 < 50 ? -1 : 1) * 0.88
+        if (d % 100 === 0 && s === 1) landmark(p, 'pylon', x, -d)
+        if (d % 40 === 0)
+          box(p, '!#79caff', x + s * 8, 1.1, -d, 0.25, 0.24, 0.35)
         continue
       }
-      if (
-        (d >= 1480 && d < 4240) ||
-        (((d >= 400 && d < 500) || (d >= 1000 && d < 1100)) && s === 1)
-      ) {
-        for (let j = 0; j < 6; j++) {
-          const z = -d + Math.sin(j * 43 + d) * 5,
-            X = x + s * (13 + j * 7 + Math.cos(d + j) * 4),
-            h = 5 + 3 * Math.sin(j + d)
-          box(p, '#4a3e39', X, h * 0.38, z, 0.42, h * 0.76, 0.42)
-          mesh(p, pine, '#21414a', X, h * 0.73, z, 2.3, h, 2.3)
-          mesh(p, pine, snowColor, X, h * 0.9, z, 2, h * 0.83, 2)
-        }
-      } else if (!curve && d % 40 === 0) {
-        const h = 12 + Math.abs(16 * Math.sin(d + 3 * s)),
-          X = x + s * 27
-        box(p, '#68758a', X, h / 2, -d, 15, h, 32)
-        box(p, snowColor, X, h, -d, 15.6, 0.5, 32.6)
-        for (let k = 2; k < h - 1; k += 3)
-          for (let j = -14; j < 15; j += 4) {
-            const c = Math.cos(k * j + d) > 0.25 ? amber : '#273a51'
-            box(p, c, X - s * 7.55, k, -d + j, 0.13, 1.36, 1.68)
-            if (j >= 0) box(p, c, X + j - 6, k, 16 - d, 1.6, 1.36, 0.1)
-          }
-      }
+      blockSide(p, d, x, s, curve)
     }
-    if (d % 100 === 40 && d < 1400) {
-      const i = Math.floor(d / 100),
-        s = i === 9 || i === 13 ? -1 : i % 2 ? 1 : -1,
-        X = x + s * 15
-      box(p, black, X, 3, -d, 12, 6, 9)
-      box(p, snowColor, X, 6, -d, 12.4, 0.35, 9.3)
-      print(p, signs[i], colors[i % 9], X, 4.4, 4.6 - d, 11.7, 2.5, '#141729')
-      for (let j = -4; j <= 4; j += 2)
-        box(p, amber, X + j, 1.6, 4.55 - d, 1.6, 2.6, 0.06)
-    }
+    if (d % 100 === 40 && d < 1400) attraction(p, d, x)
     for (let k = first; k < p.children.length; k++) {
       const m = p.children[k],
         dx = m.position.x - x,
@@ -535,7 +644,7 @@ const snow = place(
     snowGeo,
     new T.PointsMaterial({
       color: 0xf6fcff,
-      size: 0.06,
+      size: 0.09,
       map: new T.CanvasTexture(dot),
       transparent: true,
       depthWrite: false,
@@ -554,90 +663,119 @@ const cab = group(camera),
   hood = box(camera, body, 0, -0.59, -1.36, 2.4, 0.13, 1.55)
 scene.add(camera)
 const trim = new T.MeshBasicMaterial({ transparent: true, opacity: 0.64 })
-box(cab, black, 0, -0.495, -0.86, 2.64, 0.54, 0.54)
-box(cab, '#222433', 0, -0.245, -0.84, 2.7, 0.07, 0.48)
-box(cab, trim, 0, -0.276, -0.577, 2.58, 0.002, 0.014)
+box(cab, black, 0, -0.432, -0.86, 2.64, 0.54, 0.54)
+box(cab, '#222433', 0, -0.167, -0.84, 2.7, 0.07, 0.48)
+box(cab, trim, 0, -0.25, -0.577, 2.58, 0.002, 0.014)
 for (const s of [-1, 1]) {
-  box(cab, black, s * 0.96, 0.035, -0.94, 0.11, 1.45, 0.16).rotation.z =
-    s * 0.31
-  const m = mesh(cab, plane, mirror, s * 0.69, -0.123, -0.79, -0.214, 0.118, 1)
-  box(cab, black, m.position.x, m.position.y, -0.81, 0.245, 0.151, 0.03)
-}
-box(cab, black, 0.4, 0.308, -0.76, 0.41, 0.148, 0.04)
-mesh(cab, plane, mirror, 0.4, 0.308, -0.734, -0.38, 0.117, 1)
-function gauge(x, max, step) {
-  const y = -0.17
-  disc(cab, metal, x, y, -0.638, 0.111, 0.036)
-  disc(cab, '!#100e12', x, y, -0.61, 0.105, 0.028)
-  for (let n = 0; n <= max; n += step) {
-    const a = -2.28 + (4.56 * n) / max
-    box(
-      cab,
-      n > max * 0.8 ? red : white,
-      x + 0.094 * Math.sin(a),
-      y + 0.094 * Math.cos(a),
-      -0.594,
-      0.003,
-      0.011,
-      0.002,
-    ).rotation.z = -a
-    print(
-      cab,
-      String(n),
-      '#ffe9c2',
-      x + 0.072 * Math.sin(a),
-      y + 0.072 * Math.cos(a),
-      -0.593,
-      0.031,
-      0.016,
-    )
-  }
-  for (let j = 0; j < 41; j++) {
-    const a = -2.28 + (j * 4.56) / 40
-    box(
-      cab,
-      '!#e9bd89',
-      x + 0.097 * Math.sin(a),
-      y + 0.097 * Math.cos(a),
-      -0.594,
-      0.001,
-      0.005,
-      0.002,
-    ).rotation.z = -a
-  }
-  const needle = group(cab, x, y, -0.585)
-  box(needle, red, 0, 0.04, 0, 0.004, 0.084, 0.002)
-  disc(needle, metal, 0, 0, 0.003, 0.01, 0.008)
-  return needle
-}
-const speedNeedle = gauge(-0.107, 220, 20),
-  rpmNeedle = gauge(0.123, 8, 1)
-for (let j = 0; j < 8; j++) {
-  box(cab, black, 0.29 + j * 0.046, -0.308, -0.559, 0.038, 0.038, 0.03)
   box(
     cab,
-    j === 2 ? red : trim,
-    0.29 + j * 0.046,
-    -0.308,
-    -0.54,
-    0.021,
-    0.004,
-    0.004,
-  )
-  box(cab, '#191f27', 0.363, -0.217 - j * 0.006, -0.58, 0.179, 0.003, 0.014)
+    black,
+    s * 0.76 + 0.205,
+    0.035,
+    -0.94,
+    0.073,
+    1.45,
+    0.045,
+  ).rotation.z = s * 0.38
+  const m = mesh(cab, plane, mirror, s * 0.595, -0.129, -0.79, -0.214, 0.118, 1)
+  box(cab, black, m.position.x, m.position.y, -0.81, 0.245, 0.151, 0.03)
 }
-box(cab, black, 0, 0.595, -0.94, 2.52, 0.49, 0.1)
-box(cab, black, 0.38, 0.33, -0.82, 0.07, 0.16, 0.06)
+box(cab, black, 0.316, 0.194, -0.76, 0.296, 0.108, 0.04)
+mesh(cab, plane, mirror, 0.316, 0.194, -0.734, -0.276, 0.085, 1)
+function gauge(x, r, max, step, caption) {
+  const y = -0.122
+  const face = document.createElement('canvas')
+  face.width = face.height = 384
+  const c = face.getContext('2d')
+  c.translate(192, 192)
+  const ring = c.createRadialGradient(0, 0, 65, 0, 0, 189)
+  ring.addColorStop(0, '#141417')
+  ring.addColorStop(0.88, '#221911')
+  ring.addColorStop(0.95, '#9b825a')
+  ring.addColorStop(1, '#0c0d12')
+  c.fillStyle = ring
+  c.beginPath()
+  c.arc(0, 0, 190, 0, 2 * PI)
+  c.fill()
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.font = 'bold 27px Arial'
+  c.shadowBlur = 8
+  c.shadowColor = '#ffab46'
+  for (let j = 0; j <= (max / step) * 5; j++) {
+    const a = -2.28 + (4.56 * j * step) / (5 * max)
+    c.save()
+    c.rotate(a)
+    c.fillStyle = j * step > max * 4.4 ? '#fe5828' : '#fff3c4'
+    c.fillRect(-2, -166, j % 5 ? 3 : 6, j % 5 ? 11 : 23)
+    c.restore()
+    if (j % 5 === 0) {
+      c.fillStyle = '#fff0cb'
+      c.fillText(String((j * step) / 5), 120 * Math.sin(a), -120 * Math.cos(a))
+    }
+  }
+  c.font = 'bold 19px Arial'
+  c.fillText(caption, 0, 74)
+  const dial = new T.MeshBasicMaterial({
+    map: new T.CanvasTexture(face),
+    transparent: true,
+  })
+  mesh(cab, plane, dial, x, y, -0.593, r * 2, r * 2, 1)
+  const needle = group(cab, x, y, -0.582)
+  box(needle, white, 0, 0.37 * r, 0, 0.002, 0.84 * r, 0.002)
+  disc(needle, black, 0, 0, 0.003, 0.006, 0.005)
+  return needle
+}
+const speedNeedle = gauge(0, 0.055, 220, 20, 'КМ/ГОД')
+const rpmNeedle = gauge(-0.101, 0.041, 8, 1, '× 1000')
+gauge(0.101, 0.041, 100, 20, 'ПАЛЬНЕ').rotation.z = -0.92
+box(cab, black, 0, -0.152, -0.648, 0.33, 0.15, 0.067)
+box(cab, black, 0.26, -0.174, -0.595, 0.17, 0.078, 0.055)
+for (let i = 0; i < 7; i++) {
+  box(cab, '#343139', 0.26, -0.148 - i * 0.008, -0.563, 0.153, 0.003, 0.01)
+}
+for (let i = 0; i < 7; i++) {
+  box(cab, black, 0.186 + i * 0.025, -0.237, -0.566, 0.023, 0.027, 0.014)
+  box(
+    cab,
+    i === 3 ? red : white,
+    0.186 + i * 0.025,
+    -0.237,
+    -0.556,
+    0.007,
+    0.0014,
+    0.003,
+  )
+}
+print(cab, '△', '#ff5635', 0.26, -0.235, -0.549, 0.025, 0.024)
+print(cab, 'БРОВАРЧАНИ', '#cc7a43', 0.49, -0.224, -0.55, 0.172, 0.023)
+for (let i = 0; i < 2; i++) {
+  disc(cab, metal, 0.21 + i * 0.1, -0.283, -0.558, 0.023, 0.012)
+  disc(cab, black, 0.21 + i * 0.1, -0.283, -0.548, 0.018, 0.012)
+}
+box(cab, black, 0, 0.515, -0.94, 2.52, 0.49, 0.1)
+box(cab, black, 0.316, 0.255, -0.82, 0.05, 0.17, 0.06)
 batch(cab)
-const wheel = group(cab, 0, -0.191, -0.49)
-wheel.scale.setScalar(0.73)
-mesh(wheel, new T.TorusGeometry(0.18, 0.017, 10, 48), black)
+const wheel = group(cab, 0, -0.169, -0.49)
+wheel.scale.setScalar(0.76)
+mesh(
+  wheel,
+  new T.TorusGeometry(0.18, 0.018, 14, 64),
+  new T.MeshPhongMaterial({
+    color: 0x38221e,
+    emissive: 0x130906,
+    shininess: 38,
+  }),
+)
+mesh(wheel, new T.TorusGeometry(0.165, 0.0018, 6, 64), '!#914323', 0, 0, 0.01)
+box(wheel, trim, 0, 0.181, 0.019, 0.008, 0.027, 0.001)
 for (let i = 0; i < 3; i++) {
   const spoke = group(wheel)
   spoke.rotation.z = [PI / 2, -PI / 2, PI][i]
   box(spoke, '#36435a', 0, 0.094, 0, 0.051, 0.166, 0.028)
 }
-disc(wheel, black, 0, 0, 0, 0.075, 0.061)
+disc(wheel, black, 0, 0, 0, 0.076, 0.061)
+mesh(wheel, new T.TorusGeometry(0.039, 0.002, 6, 36), metal, 0, 0, 0.031)
 print(wheel, 'Б', '#ffcf62', 0, 0, 0.032, 0.06, 0.06)
 const skin = new T.MeshLambertMaterial({ color: 0xcf865c, emissive: 0x412216 })
 const palm = new T.SphereGeometry(1, 12, 8)
@@ -668,7 +806,7 @@ for (const s of [-1, 1]) {
     0.03,
     0.012,
   ).rotation.z = -s * 0.52
-  const arm = mesh(cab, tube, '#344056', 0, 0, 0, 0.032, 1, 0.032)
+  const arm = mesh(cab, tube, '#252b39', 0, 0, 0, 0.032, 1, 0.032)
   arms.push({
     hand,
     arm,
@@ -697,10 +835,45 @@ for (const s of [-1, 1]) {
 }
 const up = new T.Vector3(0, 1, 0),
   delta = new T.Vector3()
+const flakesTrail = new Float32Array(420 * 6)
+const streakGeometry = new T.BufferGeometry()
+streakGeometry.setAttribute(
+  'position',
+  new T.BufferAttribute(flakesTrail, 3).setUsage(T.DynamicDrawUsage),
+)
+const streaks = place(
+  cab,
+  new T.LineSegments(
+    streakGeometry,
+    new T.LineBasicMaterial({
+      color: 0xfff3dd,
+      transparent: true,
+      opacity: 0.51,
+      depthWrite: false,
+    }),
+  ),
+)
+streaks.frustumCulled = false
+function snowStreaks(speed, weather) {
+  streaks.visible = weather === 0 && speed > 12
+  if (!streaks.visible) return
+  for (let i = 0; i < flakesTrail.length; i += 6) {
+    const x = Math.random() * 2.3 - 1.15,
+      y = Math.random() * 0.47 - 0.155
+    const length = ((0.002 + Math.random() * 0.013) * speed) / 105
+    flakesTrail[i] = x
+    flakesTrail[i + 1] = y
+    flakesTrail[i + 2] = -1.01
+    flakesTrail[i + 3] = x * (1 + length)
+    flakesTrail[i + 4] = y * (1 + length) - 0.002
+    flakesTrail[i + 5] = -1.01
+  }
+  streakGeometry.attributes.position.needsUpdate = true
+}
 const blades = []
 for (const x of [-0.76, 0.12]) {
   const pivot = group(cab, x, -0.245, -1)
-  box(pivot, black, 0, 0.46, 0, 0.008, 0.91, 0.018)
+  box(pivot, black, 0, 0.39, 0, 0.007, 0.78, 0.018)
   blades.push(pivot)
 }
 const pane = document.createElement('canvas')
@@ -731,8 +904,12 @@ function glassUpdate(angle, weather, active) {
     return
   }
   windshield.visible = true
-  wet.fillStyle = weather ? '#b8dfff54' : '#faffff80'
-  for (let i = 0; i < 10; i++) {
+  wet.globalCompositeOperation = 'destination-out'
+  wet.fillStyle = 'rgba(0,0,0,.009)'
+  wet.fillRect(0, 0, 768, 432)
+  wet.globalCompositeOperation = 'source-over'
+  wet.fillStyle = weather ? '#b8dfff54' : '#faffff97'
+  for (let i = 0; i < 14; i++) {
     wet.beginPath()
     wet.ellipse(
       Math.random() * 768,
@@ -744,13 +921,20 @@ function glassUpdate(angle, weather, active) {
       PI * 2,
     )
     wet.fill()
+    const dx = Math.random() * 768,
+      dy = Math.random() * 432
+    wet.beginPath()
+    wet.ellipse(dx, dy, 1.45, 0.88, 0, 0, PI)
+    wet.strokeStyle = '#e2f5ff97'
+    wet.lineWidth = 0.58
+    wet.stroke()
   }
   if (active) {
     wet.globalCompositeOperation = 'destination-out'
     for (let x = 145; x <= 422; x += 277) {
       wet.beginPath()
-      wet.moveTo(x, 294)
-      wet.arc(x, 294, 291, -1.57 - angle - 0.39, -1.57 - angle + 0.39)
+      wet.moveTo(x, 272)
+      wet.arc(x, 272, 250, -1.57 - angle - 0.39, -1.57 - angle + 0.39)
       wet.fill()
     }
     wet.globalCompositeOperation = 'source-over'
@@ -803,7 +987,21 @@ second.position.z = -4
 second.rotation.y = -0.54
 box(plow, '#ffc447', 0, 0.48, -2.66, 3.55, 0.92, 0.26).rotation.y = 0.18
 box(plow, amber, 0, 1.98, 0, 0.4, 0.4, 0.4)
-box(icePatch, '#789cb9', 0, 0.024, 0, 11.2, 0.016, 84)
+box(
+  icePatch,
+  new T.MeshBasicMaterial({
+    color: 0x83bfee,
+    transparent: true,
+    opacity: 0.26,
+    depthWrite: false,
+  }),
+  0,
+  0.024,
+  0,
+  11.2,
+  0.016,
+  84,
+)
 const props = [checkpoint, wreck, plow, icePatch]
 const traffic = []
 const glowMap = new T.CanvasTexture(dot)
@@ -830,9 +1028,48 @@ function halo(parent, color, x, y, z, w, h) {
 for (let i = 0; i < 3; i++) {
   const auto = utility(world, ['#c6a878', '#546577', '#813423'][i])
   traffic.push(auto)
+  const shadow = mesh(
+    auto,
+    plane,
+    new T.MeshBasicMaterial({
+      map: glowMap,
+      color: 0x000000,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+    }),
+    0,
+    0.05,
+    0,
+    4.8,
+    7.8,
+    1,
+  )
+  shadow.rotation.x = -PI / 2
+  for (const x of [-0.73, 0.73]) {
+    const lightTrail = mesh(
+      auto,
+      plane,
+      new T.MeshBasicMaterial({
+        map: glowMap,
+        color: 0xff4024,
+        transparent: true,
+        opacity: 0.24,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+      }),
+      x,
+      0.038,
+      3.7,
+      0.9,
+      5,
+      1,
+    )
+    lightTrail.rotation.x = -PI / 2
+  }
   for (const s of [-1, 1]) {
     box(auto, white, 0.73 * s, 0.81, -2.23, 0.5, 0.2, 0.06)
-    halo(auto, 0xffedbe, s * 0.73, 0.81, -2.32, 3.6, 2)
+    halo(auto, 0xffedbe, s * 0.73, 0.81, -2.32, 6.5, 3.2)
     halo(auto, 0xff2716, s * 0.73, 0.81, 2.31, 1.3, 0.9)
   }
   box(auto, black, 0, 0.44, 2.24, 2, 0.22, 0.1)

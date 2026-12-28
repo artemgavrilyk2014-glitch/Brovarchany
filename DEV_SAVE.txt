@@ -4,3 +4,4 @@ route.js — turns, stops, heading, surfaceAt, acceleration. scene.js — chunks
 trip.js — advance, positions, scheduledAlert, alertLeft, gateLift, penaltyClock, messages, phone.
 sound.js — audioContext, rpm, voice. save.js — migrate, saveVersion 2. Android — native/MainActivity.java.
 Ручне керування — courseError, yawRate, roadWheel, reverse у trip.js. Дорога — ribbon у scene.js. R — задній хід.
+Моделі карти — art/Brovary.blend, генератор art/build.py, дані www/city.js. Розстановка — blockSide і attraction.

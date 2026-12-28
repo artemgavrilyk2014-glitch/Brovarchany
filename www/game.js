@@ -413,6 +413,7 @@ function start(m, resume = false) {
   setupSound()
   if (!resume || distance >= finish || !scheduledAlert) {
     wet.clearRect(0, 0, pane.width, pane.height)
+    for (let i = 0; i < 36; i++) glassUpdate(0, data.weather, false)
     activeIncident = -1
     rpm = 850
     distance = elapsed = speed = slide = steer = 0
@@ -637,6 +638,7 @@ function drive(dt) {
   if (wiping) phase = (phase + dt * 5) % (PI * 2)
   else phase = Math.max(0, phase - dt * 8)
   if (view === 0) {
+    snowStreaks(speed, data.weather)
     wheel.rotation.z = -steer * 1.24
     speedNeedle.rotation.z = 2.28 - (speed * 4.56) / 220
     rpmNeedle.rotation.z = 2.28 - rpm * 0.00057
@@ -644,7 +646,7 @@ function drive(dt) {
       const arm = arms[i]
       arm.end
         .copy(arm.hand.position)
-        .multiplyScalar(0.73)
+        .multiplyScalar(wheel.scale.x)
         .applyQuaternion(wheel.quaternion)
         .add(wheel.position)
       arm.arm.position.lerpVectors(arm.base, arm.end, 0.45)

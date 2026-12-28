@@ -486,3 +486,61 @@ dialog[data-app='radar'] article {
     padding: 14px 5px;
   }
 }
+#drive.cockpit #speed {
+  left: 46%;
+  bottom: 43%;
+  font-size: 2.25vh;
+}
+#trip {
+  position: fixed;
+  top: 10.8%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #bdede5;
+  background: #10202bc9;
+  border-radius: 22px;
+  padding: 6px 14px;
+  white-space: nowrap;
+}
+#bar #fps {
+  position: absolute;
+  left: 12px;
+  top: 52px;
+  font-size: 10px;
+  color: #b8c4d2;
+}
+#bar {
+  align-items: flex-start;
+}
+#bar > div:last-child {
+  max-width: 24vw;
+}
+@media (max-height: 540px) {
+  #bar #fps {
+    top: 33px;
+    font-size: 8px;
+  }
+  #trip {
+    top: 13%;
+    font-size: 9px;
+    padding: 3px 8px;
+  }
+}
+@media (orientation: portrait) {
+  #trip {
+    top: 17%;
+  }
+  #bar #fps {
+    display: none;
+  }
+  #bar > div:last-child {
+    max-width: 96vw;
+  }
+}
+#drive.cockpit #speed {
+  bottom: 44%;
+  left: 45%;
+  text-shadow:
+    0 0 5px #ffcc8a,
+    0 1px 2px #613e26;
+}
