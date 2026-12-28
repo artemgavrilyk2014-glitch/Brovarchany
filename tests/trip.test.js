@@ -73,3 +73,42 @@ test('checkpoint leaves a passable lane and free drive has no penalty', () => {
   s.mode = 0
   assert.equal(s.fee(), 0)
 })
+test('unsteered car holds world heading while road curves away', () => {
+  const s = simulation()
+  s.distance = 700
+  s.speed = 55
+  for (let j = 0; j < 90; j++) s.advance(1 / 120)
+  assert.ok(s.lane > 2.5)
+  assert.ok(
+    Math.abs(vm.runInContext('courseError+heading(distance)-heading(700)', s)) <
+      1e-8,
+  )
+})
+test('R backs out of deep snow without lateral movement at rest', () => {
+  const s = simulation()
+  s.distance = 200
+  s.speed = 0
+  s.lane = 6
+  s.keys.add('KeyA')
+  s.advance(0.1)
+  assert.equal(s.lane, 6)
+  s.keys.add('KeyR')
+  for (let j = 0; j < 180; j++) s.advance(1 / 120)
+  assert.ok(s.distance < 199)
+})
+test('steer through all turns at 55 km/h without touching barriers', () => {
+  for (const center of [740, 940, 1340]) {
+    const s = simulation()
+    s.distance = center - 55
+    const key = center === 740 ? 'KeyA' : 'KeyD'
+    for (let j = 0; j < 1000 && s.distance < center + 52; j++) {
+      s.speed = 55
+      if (s.distance >= center - 44 && s.distance < center + 38) s.keys.add(key)
+      else s.keys.delete(key)
+      s.advance(1 / 120)
+    }
+    assert.ok(s.distance >= center + 52)
+    assert.equal(s.lastHit, -10, 'collision near ' + center)
+    assert.ok(Math.abs(vm.runInContext('courseError', s)) < 0.13)
+  }
+})

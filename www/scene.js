@@ -77,7 +77,7 @@ function print(p, text, color, x, y, z, w, h, bg = null) {
 }
 const sky = place(scene, new T.HemisphereLight(0xd9eaff, 0x818ca6, 1)),
   sun = place(scene, new T.DirectionalLight(0xfff5e6, 1), 4, 7, -4)
-place(scene, new T.DirectionalLight(0x89bdff, 0.65), -4, 3, 6)
+const fill = place(scene, new T.DirectionalLight(0x89bdff, 0.65), -4, 3, 6)
 const studio = group(scene),
   vehicle = group(scene),
   body = new T.MeshPhongMaterial({ shininess: 65, specular: 0x888888 })
@@ -291,6 +291,93 @@ function batch(chunk) {
     chunk.add(a)
   }
 }
+const lightOrigin = new T.Vector2(),
+  lightDirection = new T.Vector2()
+const asphalt = document.createElement('canvas')
+asphalt.width = 512
+asphalt.height = 512
+const grit = asphalt.getContext('2d'),
+  pixels = grit.createImageData(512, 512)
+for (let y = 0; y < 512; y++)
+  for (let x = 0; x < 512; x++) {
+    const offset = Math.abs((x - 256) / 32)
+    const rut = Math.abs(Math.abs(offset - 3) - 0.87)
+    const snowDepth = Math.min(1, Math.max(0, (offset - 4.85) * 0.85))
+    let c =
+      118 +
+      snowDepth * 80 +
+      Math.random() * 39 +
+      5 * Math.sin(x * 7) +
+      8 * Math.sin(x * 0.71 + y * 0.016)
+    if (rut < 0.26) c -= 65 * (1 - (rut * rut) / 0.068)
+    if ((offset < 0.09 && y < 224) || Math.abs(offset - 5.55) < 0.065) c += 72
+    const index = (y * 512 + x) * 4
+    pixels.data[index] = pixels.data[index + 1] = pixels.data[index + 2] = c
+    pixels.data[index + 3] = 255
+  }
+grit.putImageData(pixels, 0, 0)
+const tracks = new T.CanvasTexture(asphalt)
+tracks.wrapT = T.RepeatWrapping
+tracks.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
+const roadUniforms = {
+  origin: { value: lightOrigin },
+  forward: { value: lightDirection },
+  lamp: { value: 1 },
+  tracks: { value: tracks },
+}
+const pavement = new T.ShaderMaterial({
+  uniforms: roadUniforms,
+  side: T.DoubleSide,
+  vertexShader: `
+varying vec2 at;
+varying vec2 roadUV;
+void main(){
+ at=position.xz;
+ roadUV=uv;
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+}`,
+  fragmentShader: `
+uniform vec2 origin,forward;
+uniform sampler2D tracks;
+uniform float lamp;
+varying vec2 at;
+varying vec2 roadUV;
+void main(){
+ vec2 delta=at-origin;
+ float z=dot(delta,forward);
+ float side=abs(dot(delta,vec2(-forward.y,forward.x)));
+ float light=1.-smoothstep(1.2+z*.16,3.8+z*.39,side);
+ light*=smoothstep(0.,3.,z)*(1.-smoothstep(7.,lamp>1.5?74.:38.,z))*step(.5,lamp);
+ float street=exp(-.013*pow(abs(mod(roadUV.y*16.+20.,40.)-20.),2.));
+ vec3 base=vec3(.17,.205,.29)+vec3(.34,.19,.08)*street+vec3(1.31,1.12,.85)*light;
+ float snow=texture2D(tracks,roadUV).r;
+ gl_FragColor=vec4(mix(base*snow,vec3(.049,.075,.139),smoothstep(65.,235.,length(delta))),1.);
+}`,
+})
+function ribbon(chunk, start) {
+  const coords = [],
+    uv = [],
+    indices = []
+  for (let d = start; d <= start + 200; d++) {
+    const a = heading(d)
+    for (const s of [-1, 1]) {
+      coords.push(
+        routeX[d] + s * 8 * Math.cos(a),
+        0,
+        routeZ[d] + s * 8 * Math.sin(a),
+      )
+      uv.push((s + 1) / 2, d / 16)
+    }
+    const n = (d - start) * 2
+    if (n) indices.push(n - 2, n - 1, n, n, n - 1, n + 1)
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geo.setIndex(indices)
+  mesh(chunk, geo, pavement, 0, 0, 0)
+}
+
 function district(start) {
   const p = group(world),
     river = start >= 4800 && start < 5600
@@ -318,12 +405,24 @@ function district(start) {
       if (curve && len > 10) m.scale.z = 12.1
       return m
     }
-    strip(d >= 4800 && d < 5100 ? '#687e97' : '#343e50', 0, -0.106, 16, 0.21)
-    strip(snowColor, 0, 0.01, 0.125, 0.012, 5)
     for (const s of [-1, 1]) {
-      strip('#8793a4', s * 5, 0, 1.5, 0.012)
-      strip(snowColor, s * 6.65, 0.042, 1.9, 0.1)
-      strip(snowColor, s * 7.4, 0.02, 0.16, 0.02)
+      if (curve && d % 20 === 0) {
+        const outside = heading(d + 5) > heading(d - 5) ? -1 : 1
+        if (s === outside) {
+          box(p, black, x + s * 7.85, 1.27, -d, 0.095, 2.4, 0.095)
+          print(
+            p,
+            s === 1 ? '❮' : '❯',
+            '#ffdd85',
+            x + s * 7.85,
+            1.85,
+            -d + 0.09,
+            1.1,
+            1.22,
+            '#a52d22',
+          )
+        }
+      }
       strip(snowColor, s * 8, 0.17, 0.52, 0.34)
       if (d % 40 === 0) {
         box(p, metal, x + s * 7.9, 3.6, -d, 0.14, 7.2, 0.14)
@@ -395,6 +494,7 @@ function district(start) {
   }
   bounds.expandByScalar(60)
   batch(p)
+  ribbon(p, start)
   p.updateMatrixWorld(true)
   p.traverse((o) => (o.matrixAutoUpdate = false))
 }
@@ -442,10 +542,10 @@ const snow = place(
     }),
   ),
 )
-const fog = new T.FogExp2(0x526484, 0.0078),
-  night = new T.Color(0x526484)
+const fog = new T.FogExp2(0x0d1427, 0.009),
+  night = new T.Color(0x0d1427)
 const rig = group(scene),
-  beam = place(rig, new T.SpotLight(0xffedcb, 3, 85, 0.48, 0.65), 0, 0.86, -1.9)
+  beam = place(rig, new T.SpotLight(0xffdfb6, 3, 85, 0.48, 0.65), 0, 0.86, -1.9)
 beam.target = group(rig, 0, -1, -23)
 const rear = new T.PerspectiveCamera(53, 3, 0.2, 200),
   rt = new T.WebGLRenderTarget(384, 128)
@@ -453,10 +553,10 @@ const mirror = new T.MeshBasicMaterial({ map: rt.texture })
 const cab = group(camera),
   hood = box(camera, body, 0, -0.59, -1.36, 2.4, 0.13, 1.55)
 scene.add(camera)
-const trim = new T.MeshBasicMaterial()
+const trim = new T.MeshBasicMaterial({ transparent: true, opacity: 0.64 })
 box(cab, black, 0, -0.495, -0.86, 2.64, 0.54, 0.54)
-box(cab, '#293346', 0, -0.245, -0.84, 2.7, 0.07, 0.48)
-box(cab, trim, 0, -0.276, -0.577, 2.58, 0.008, 0.014)
+box(cab, '#222433', 0, -0.245, -0.84, 2.7, 0.07, 0.48)
+box(cab, trim, 0, -0.276, -0.577, 2.58, 0.002, 0.014)
 for (const s of [-1, 1]) {
   box(cab, black, s * 0.96, 0.035, -0.94, 0.11, 1.45, 0.16).rotation.z =
     s * 0.31
@@ -466,9 +566,9 @@ for (const s of [-1, 1]) {
 box(cab, black, 0.4, 0.308, -0.76, 0.41, 0.148, 0.04)
 mesh(cab, plane, mirror, 0.4, 0.308, -0.734, -0.38, 0.117, 1)
 function gauge(x, max, step) {
-  const y = -0.189
+  const y = -0.17
   disc(cab, metal, x, y, -0.638, 0.111, 0.036)
-  disc(cab, '!#101926', x, y, -0.61, 0.105, 0.028)
+  disc(cab, '!#100e12', x, y, -0.61, 0.105, 0.028)
   for (let n = 0; n <= max; n += step) {
     const a = -2.28 + (4.56 * n) / max
     box(
@@ -484,13 +584,26 @@ function gauge(x, max, step) {
     print(
       cab,
       String(n),
-      '#d5f7ff',
+      '#ffe9c2',
       x + 0.072 * Math.sin(a),
       y + 0.072 * Math.cos(a),
       -0.593,
       0.031,
       0.016,
     )
+  }
+  for (let j = 0; j < 41; j++) {
+    const a = -2.28 + (j * 4.56) / 40
+    box(
+      cab,
+      '!#e9bd89',
+      x + 0.097 * Math.sin(a),
+      y + 0.097 * Math.cos(a),
+      -0.594,
+      0.001,
+      0.005,
+      0.002,
+    ).rotation.z = -a
   }
   const needle = group(cab, x, y, -0.585)
   box(needle, red, 0, 0.04, 0, 0.004, 0.084, 0.002)
@@ -511,9 +624,12 @@ for (let j = 0; j < 8; j++) {
     0.004,
     0.004,
   )
-  box(cab, metal, 0.29 + j * 0.032, -0.239, -0.58, 0.013, 0.051, 0.014)
+  box(cab, '#191f27', 0.363, -0.217 - j * 0.006, -0.58, 0.179, 0.003, 0.014)
 }
-const wheel = group(cab, 0, -0.193, -0.49)
+box(cab, black, 0, 0.595, -0.94, 2.52, 0.49, 0.1)
+box(cab, black, 0.38, 0.33, -0.82, 0.07, 0.16, 0.06)
+batch(cab)
+const wheel = group(cab, 0, -0.191, -0.49)
 wheel.scale.setScalar(0.73)
 mesh(wheel, new T.TorusGeometry(0.18, 0.017, 10, 48), black)
 for (let i = 0; i < 3; i++) {
@@ -523,21 +639,35 @@ for (let i = 0; i < 3; i++) {
 }
 disc(wheel, black, 0, 0, 0, 0.075, 0.061)
 print(wheel, 'Б', '#ffcf62', 0, 0, 0.032, 0.06, 0.06)
+const skin = new T.MeshLambertMaterial({ color: 0xcf865c, emissive: 0x412216 })
+const palm = new T.SphereGeometry(1, 12, 8)
 const arms = []
 for (const s of [-1, 1]) {
   const hand = group(wheel, s * 0.17, 0.052, 0.012)
-  disc(hand, '#ab7157', 0, 0, 0, 0.04, 0.06)
+  mesh(hand, palm, skin, 0, 0, 0, 0.039, 0.048, 0.035)
   for (let j = 0; j < 4; j++)
-    box(
+    mesh(
       hand,
-      '#d69a78',
-      -s * 0.015,
-      0.026 - j * 0.016,
-      0.029,
-      0.048,
-      0.014,
-      0.025,
+      palm,
+      skin,
+      -s * 0.01,
+      0.025 - j * 0.016,
+      0.023,
+      0.028,
+      0.011,
+      0.016,
     )
+  mesh(
+    hand,
+    palm,
+    skin,
+    -s * 0.031,
+    0.012,
+    0.033,
+    0.012,
+    0.03,
+    0.012,
+  ).rotation.z = -s * 0.52
   const arm = mesh(cab, tube, '#344056', 0, 0, 0, 0.032, 1, 0.032)
   arms.push({
     hand,
@@ -549,6 +679,19 @@ for (const s of [-1, 1]) {
     box(hand, black, -0.026, -0.05, 0.021, 0.079, 0.036, 0.056)
     disc(hand, metal, -0.026, -0.053, 0.09, 0.026, 0.012)
     disc(hand, black, -0.026, -0.053, 0.099, 0.022, 0.01)
+    for (let j = 0; j < 12; j++) {
+      const a = (j * PI) / 6
+      box(
+        hand,
+        white,
+        -0.026 + Math.sin(a) * 0.018,
+        -0.053 + Math.cos(a) * 0.018,
+        0.105,
+        0.0015,
+        0.003,
+        0.002,
+      ).rotation.z = -a
+    }
     box(hand, white, -0.026, -0.045, 0.106, 0.003, 0.015, 0.003)
   }
 }
@@ -557,7 +700,7 @@ const up = new T.Vector3(0, 1, 0),
 const blades = []
 for (const x of [-0.76, 0.12]) {
   const pivot = group(cab, x, -0.245, -1)
-  box(pivot, black, 0, 0.46, 0, 0.016, 0.91, 0.018)
+  box(pivot, black, 0, 0.46, 0, 0.008, 0.91, 0.018)
   blades.push(pivot)
 }
 const pane = document.createElement('canvas')
@@ -588,14 +731,14 @@ function glassUpdate(angle, weather, active) {
     return
   }
   windshield.visible = true
-  wet.fillStyle = weather ? '#b8dfff54' : '#faffffa0'
+  wet.fillStyle = weather ? '#b8dfff54' : '#faffff80'
   for (let i = 0; i < 10; i++) {
     wet.beginPath()
     wet.ellipse(
       Math.random() * 768,
       Math.random() * 432,
-      1.7,
-      weather ? 4 : 1.7,
+      0.65,
+      weather ? 2.4 : 0.9,
       0,
       0,
       PI * 2,
@@ -662,3 +805,53 @@ box(plow, '#ffc447', 0, 0.48, -2.66, 3.55, 0.92, 0.26).rotation.y = 0.18
 box(plow, amber, 0, 1.98, 0, 0.4, 0.4, 0.4)
 box(icePatch, '#789cb9', 0, 0.024, 0, 11.2, 0.016, 84)
 const props = [checkpoint, wreck, plow, icePatch]
+const traffic = []
+const glowMap = new T.CanvasTexture(dot)
+function halo(parent, color, x, y, z, w, h) {
+  const sprite = place(
+    parent,
+    new T.Sprite(
+      new T.SpriteMaterial({
+        map: glowMap,
+        color,
+        transparent: true,
+        opacity: 0.47,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+      }),
+    ),
+    x,
+    y,
+    z,
+  )
+  sprite.scale.set(w, h, 1)
+  return sprite
+}
+for (let i = 0; i < 3; i++) {
+  const auto = utility(world, ['#c6a878', '#546577', '#813423'][i])
+  traffic.push(auto)
+  for (const s of [-1, 1]) {
+    box(auto, white, 0.73 * s, 0.81, -2.23, 0.5, 0.2, 0.06)
+    halo(auto, 0xffedbe, s * 0.73, 0.81, -2.32, 3.6, 2)
+    halo(auto, 0xff2716, s * 0.73, 0.81, 2.31, 1.3, 0.9)
+  }
+  box(auto, black, 0, 0.44, 2.24, 2, 0.22, 0.1)
+  box(auto, white, 0, 0.73, 2.22, 0.51, 0.13, 0.02)
+}
+const lampGlows = []
+for (let i = 0; i < 14; i++)
+  lampGlows.push(halo(world, 0xff9c45, 0, 0, 0, 12, 12))
+const moon = disc(world, '!#e8f3ff', 0, 0, 0, 2.45, 0.1)
+moon.material = new T.MeshBasicMaterial({ color: 0xfafcff, fog: false })
+const moonHalo = halo(world, 0x6198ff, 0, 0, 0, 46, 46)
+moonHalo.material.fog = false
+function updateLights(x, z) {
+  for (let i = 0; i < lampGlows.length; i++) {
+    const d = Math.floor(distance / 40) * 40 + Math.floor(i / 2) * 40
+    const lamp = lampGlows[i]
+    lamp.visible = d < 6000
+    if (lamp.visible) onRoad(lamp, d, i % 2 ? 6.2 : -6.2, 6.78)
+  }
+  moon.position.set(x + 15, 28, z - 167)
+  moonHalo.position.copy(moon.position)
+}

@@ -443,3 +443,46 @@ dialog[data-app='radar'] article {
     padding: 14px clamp(6px, 2.3vw, 24px);
   }
 }
+#drive:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 48%,
+    transparent 47%,
+    #00030a6b 100%
+  );
+  z-index: -1;
+}
+#drive {
+  isolation: isolate;
+}
+#bar {
+  background: linear-gradient(#02050be6, transparent);
+}
+#bar button {
+  background: #09111ed9;
+  border: 1px solid #8097b742;
+  color: #d7e3ed;
+}
+#bar button.on {
+  color: #ffd992;
+  background: #302313;
+}
+#drive.cockpit #speed {
+  left: 44%;
+  bottom: 41%;
+  font-size: 2.1vh;
+  color: #fff5d2;
+  text-shadow: 0 0 7px #ffbb66;
+}
+@media (pointer: coarse) and (max-width: 500px) {
+  #touch {
+    padding: 5px;
+    gap: 3px;
+  }
+  #touch button {
+    padding: 14px 5px;
+  }
+}

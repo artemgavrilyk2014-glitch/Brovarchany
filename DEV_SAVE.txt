@@ -3,3 +3,4 @@ www/index.html — одна завершена сторінка. game.js — sta
 route.js — turns, stops, heading, surfaceAt, acceleration. scene.js — chunks, cull, patrol, gates, props.
 trip.js — advance, positions, scheduledAlert, alertLeft, gateLift, penaltyClock, messages, phone.
 sound.js — audioContext, rpm, voice. save.js — migrate, saveVersion 2. Android — native/MainActivity.java.
+Ручне керування — courseError, yawRate, roadWheel, reverse у trip.js. Дорога — ribbon у scene.js. R — задній хід.

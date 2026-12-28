@@ -24,7 +24,20 @@ function nextStop(d) {
   while (i < stops.length - 1 && d >= stops[i][0]) i++
   return i
 }
-function navigation(d) {
+function navigation(d, weather = 0) {
+  for (let j = 0; j < turns.length; j++) {
+    const gap = turns[j] - d
+    if (gap < 155 && gap > -48)
+      return (
+        (j === 0 ? '← Наліво · ' : '→ Направо · ') +
+        signs[j === 0 ? 7 : j === 1 ? 9 : 13] +
+        (gap > 48
+          ? ' · ' + Math.ceil(gap - 48) + ' м'
+          : weather === 1
+            ? ' · 35 км/год'
+            : ' · 55 км/год')
+      )
+  }
   const i = nextStop(d),
     stop = stops[i]
   const arrow =
@@ -39,7 +52,10 @@ function navigation(d) {
   )
 }
 function bend(d, center) {
-  return Math.max(0, Math.min(1, (d - center + 42) / 84))
+  const x = Math.max(0, Math.min(96, d - center + 48))
+  if (x < 14) return (x * x) / 2296
+  if (x > 82) return 1 - (96 - x) ** 2 / 2296
+  return (x - 7) / 82
 }
 function heading(d) {
   return (
@@ -73,7 +89,11 @@ function acceleration(v, driveType, surface, gas, brake, hand) {
     : gas
       ? (25 - 0.099 * v) * Math.min(1.1, traction * power)
       : -7
-  return force - resistance[surface] - (hand ? 32 * traction : 0)
+  return (
+    force -
+    resistance[surface] * Math.min(1, v / 45) -
+    (hand ? 32 * traction : 0)
+  )
 }
 if (typeof module !== 'undefined')
   module.exports = {

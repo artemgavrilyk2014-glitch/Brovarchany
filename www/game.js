@@ -397,8 +397,9 @@ function changeScene(run) {
   rig.visible = run
   scene.background = run ? night : null
   scene.fog = run ? fog : null
-  sky.intensity = run ? 0.52 : 1
-  sun.intensity = run ? 0.39 : 1
+  fill.intensity = run ? 0.08 : 0.65
+  sky.intensity = run ? 0.19 : 1
+  sun.intensity = run ? 0.12 : 1
   keys.clear()
   cab.visible = hood.visible = false
   vehicle.visible = true
@@ -536,8 +537,11 @@ function hud() {
     Math.floor(elapsed) +
     ' с'
   $('nav').textContent =
-    activeIncident < 0 ? navigation(distance) : incidents[activeIncident]
+    activeIncident < 0
+      ? navigation(distance, data.weather)
+      : incidents[activeIncident]
   $('surface').textContent =
+    (reverse ? 'R • ' : '') +
     surfaces[surface] +
     (keys.has('Space') ? ' • Ручник' : '') +
     (mode
@@ -564,7 +568,10 @@ function drive(dt) {
   elapsed += dt
   dirtyTime += dt
   if (!alert) penaltyClock += dt
-  const moved = advance(dt)
+  const steps = Math.ceil(dt * 120) || 1
+  let moved = 0
+  for (let i = 0; i < steps && distance < finish; i++)
+    moved += advance(dt / steps)
   if (shownSpeed !== Math.round(speed)) {
     shownSpeed = Math.round(speed)
     $('speed').textContent = speedLabels[shownSpeed]
@@ -584,11 +591,25 @@ function drive(dt) {
     return
   }
   if (subtitle > 0 && (subtitle -= dt) <= 0) $('sub').textContent = ''
-  const a = heading(distance),
+  const roadAngle = heading(distance),
+    a = roadAngle + courseError,
     sin = Math.sin(a),
     cos = Math.cos(a)
-  const x = coordinate(routeX, distance) + lane * cos,
-    z = coordinate(routeZ, distance) + lane * sin
+  const x = coordinate(routeX, distance) + lane * Math.cos(roadAngle)
+  const z = coordinate(routeZ, distance) + lane * Math.sin(roadAngle)
+  lightOrigin.set(x, z)
+  updateLights(x, z)
+  lightDirection.set(sin, -cos)
+  roadUniforms.lamp.value = light
+  for (let i = 0; i < traffic.length; i++) {
+    const ai = carsOnRoad[i],
+      model = traffic[i]
+    model.visible = ai.d > 0 && ai.d < finish && Math.abs(ai.d - distance) < 260
+    if (model.visible) {
+      onRoad(model, ai.d, ai.lane)
+      if (ai.v < 0) model.rotation.y += PI
+    }
+  }
   rig.position.set(x, 0, z)
   rig.rotation.y = -a
   beam.intensity = light === 0 ? 0 : light === 1 ? 2 : 4
@@ -599,19 +620,24 @@ function drive(dt) {
   cab.visible = view === 0
   hood.visible = view === 1
   vehicle.position.copy(rig.position)
-  vehicle.rotation.y = -a - slide * 0.015
-  for (let i = 0; i < front.length; i++) front[i].rotation.y = -steer * 0.37
+  vehicle.rotation.set(0, -a, roll, 'YXZ')
+  for (let i = 0; i < front.length; i++) front[i].rotation.y = -roadWheel
   const offset = view === 2 ? -7 : view === 1 ? 0.82 : 0
   camera.position.set(
     x + offset * sin,
     view === 2 ? 3.28 : 1.43,
     z - offset * cos,
   )
-  camera.rotation.set(view === 2 ? -0.21 : -0.042, -a, -slide * 0.003, 'YXZ')
+  camera.rotation.set(
+    view === 2 ? -0.21 : -0.042,
+    -a - yawRate * 0.095,
+    roll,
+    'YXZ',
+  )
   if (wiping) phase = (phase + dt * 5) % (PI * 2)
   else phase = Math.max(0, phase - dt * 8)
   if (view === 0) {
-    wheel.rotation.z = -steer * 1.35
+    wheel.rotation.z = -steer * 1.24
     speedNeedle.rotation.z = 2.28 - (speed * 4.56) / 220
     rpmNeedle.rotation.z = 2.28 - rpm * 0.00057
     for (let i = 0; i < arms.length; i++) {

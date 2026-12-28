@@ -14,7 +14,20 @@ let activeIncident = -1,
   scheduledAlert = 0,
   gateLift = 1,
   noticeLeft = 0
+let courseError = 0,
+  yawRate = 0,
+  roadWheel = 0,
+  roll = 0,
+  reverse = false
+const carsOnRoad = [
+  { start: 126, d: 126, lane: 2.95, v: 14 },
+  { start: 276, d: 276, lane: -3.15, v: -18 },
+  { start: 552, d: 552, lane: -3.15, v: -15 },
+]
 function resetTrip() {
+  courseError = yawRate = roadWheel = roll = 0
+  reverse = false
+  for (const car of carsOnRoad) car.d = car.start
   messages.length = 0
   penaltyClock = alertLeft = noticeLeft = 0
   scheduledAlert = 4270 + Math.random() * 180
@@ -107,39 +120,59 @@ function advance(dt) {
   const direction =
     Number(keys.has('KeyD') || keys.has('ArrowRight')) -
     Number(keys.has('KeyA') || keys.has('ArrowLeft'))
-  steer += (direction - steer) * (1 - Math.exp(-7 * dt))
+  steer += (direction - steer) * (1 - Math.exp(-(direction ? 6 : 11) * dt))
+  if (speed < 0.3) reverse = keys.has('KeyR')
+  const throttle = reverse ? keys.has('KeyR') : gas
+  const stopping = brake || (reverse ? !keys.has('KeyR') : keys.has('KeyR'))
   const powertrain = models[data.car][1],
     before = speed
   speed = Math.max(
     0,
     Math.min(
-      208,
+      reverse ? 16 : 208,
       speed +
         dt *
-          acceleration(speed, powertrain, surface, gas && !hand, brake, hand),
+          acceleration(
+            speed,
+            powertrain,
+            surface,
+            throttle && !hand,
+            stopping,
+            hand,
+          ),
     ),
   )
   rpm +=
     (850 + (speed % 47) * 115 + (gas ? 510 : 0) - rpm) * (1 - Math.exp(-8 * dt))
   if (before < 130 && speed >= 130) say('Уже 130! Скинь швидкість, будь ласка.')
-  const drift = slide,
-    traction = grip[surface] * (hand ? 0.34 : 1)
-  const bias = powertrain === 'RWD' ? 1.22 : powertrain === 'AWD' ? 0.96 : 0.89
-  const bendRate = heading(distance + 1) - heading(distance)
-  const target =
-    steer * speed * 0.064 * bias * (hand ? 2 : 1) -
-    bendRate * speed * speed * 0.014 * (1.2 - traction)
-  slide += (target - slide) * (1 - Math.exp(-dt * (0.5 + traction * 5)))
-  if (speed < 1) slide = 0
-  if (Math.abs(slide) > 5 && Math.abs(drift) <= 5)
+  const axle = models[data.car][2] || 2.55
+  const v = speed / 3.6
+  const traction = grip[surface]
+  const bias = powertrain === 'RWD' ? 1.08 : powertrain === 'AWD' ? 1 : 0.96
+  const steeringRatio = 0.019 + 0.29 / (1 + (v * v) / 28)
+  roadWheel = steer * steeringRatio
+  const desiredYaw =
+    ((v * Math.tan(roadWheel) * bias) / axle) *
+    (hand ? 1.55 : 1) *
+    (reverse ? -1 : 1)
+  const maxYaw = (10.8 * traction) / Math.max(3, v)
+  const yawTarget = Math.max(-maxYaw, Math.min(maxYaw, desiredYaw))
+  yawRate += (yawTarget - yawRate) * (1 - Math.exp(-dt * (4 + traction * 10)))
+  if (v < 0.05) yawRate = 0
+  const drift = slide
+  const slip = -yawRate * v * (hand ? 0.46 : 0.055 / traction)
+  slide += (slip - slide) * (1 - Math.exp(-dt * (2 + traction * 6)))
+  if (Math.abs(slide) > 3 && Math.abs(drift) <= 3)
     say('Нас заносить! Тримай кермо!')
-  lane += slide * dt
-  if (Math.abs(lane) > 6.55) {
-    lane = Math.sign(lane) * 6.5
-    slide *= -0.45
-    speed *= 0.65
-    collision()
-  }
+  roll += (yawRate * v * 0.0038 - roll) * (1 - Math.exp(-dt * 6))
+  const oldAngle = heading(distance)
+  const curvature = heading(distance + 0.5) - heading(distance - 0.5)
+  const mid = courseError + yawRate * dt * 0.5
+  const signedV = reverse ? -v : v
+  const longitudinal =
+    (signedV * Math.cos(mid) - slide * Math.sin(mid)) / (1 - curvature * lane)
+  const lateral = signedV * Math.sin(mid) + slide * Math.cos(mid)
+  lane += lateral * dt
   let limit = finish
   if (!opened && distance < bridgeAt) limit = Math.max(distance, bridgeAt - 6)
   for (let i = 0; i < 3; i++) {
@@ -147,15 +180,54 @@ function advance(dt) {
     if (gap > 0 && gap < 12 && lane > (i === 0 ? -0.9 : 0.1))
       limit = Math.min(limit, Math.max(distance, positions[i] - 6))
   }
-  const moved = Math.min(limit - distance, (speed * dt) / 3.6)
-  if (distance + moved >= limit && limit < finish) {
+  for (let i = 0; i < carsOnRoad.length; i++) {
+    const other = carsOnRoad[i]
+    const oldGap = other.d - distance
+    other.d += other.v * dt
+    if (other.d < distance - 130) other.d = distance + 380 + i * 94
+    if (other.d > distance + 720 && other.v > 0) other.d = distance + 345
+    if (other.v > 0 && other.d < bridgeAt && !opened)
+      other.d = Math.min(other.d, bridgeAt - 13)
+    if (
+      Math.abs(other.lane - lane) < 1.94 &&
+      oldGap >= 4.6 &&
+      other.d - distance - longitudinal * dt < 4.6
+    ) {
+      speed *= other.v < 0 ? 0.22 : 0.56
+      collision()
+      if (other.v > 0)
+        limit = Math.min(limit, Math.max(distance, other.d - 4.6))
+      else {
+        lane = Math.max(lane, -1.05)
+        courseError = 0.04
+      }
+    }
+  }
+  const moved = Math.max(
+    -distance,
+    Math.min(limit - distance, longitudinal * dt),
+  )
+  if (
+    (distance + moved >= limit && limit < finish && !reverse) ||
+    (distance + moved <= 0 && reverse)
+  ) {
     if (speed > 7) collision()
     speed = 0
-    // Дозволяємо маневр на малій швидкості перед перешкодою.
-    lane = Math.max(-6.5, Math.min(6.5, lane + steer * dt * 2.5))
+    slide = yawRate = 0
   }
-  data.distance += moved
+  data.distance += Math.abs(moved)
   distance += moved
+  courseError += yawRate * dt - (heading(distance) - oldAngle)
+  if (Math.abs(lane) > 6.55) {
+    const side = Math.sign(lane)
+    lane = side * 6.5
+    if (side * lateral > 0) {
+      speed *= Math.max(0.25, 0.88 - Math.abs(courseError))
+      courseError = -side * 0.045 * (reverse ? -1 : 1)
+      slide = yawRate = 0
+      collision()
+    }
+  }
   return moved
 }
 function fee() {
@@ -170,7 +242,7 @@ function phone() {
   button(article, '→  Навігатор', () => {
     panel(
       'Навігатор',
-      navigation(distance) +
+      navigation(distance, data.weather) +
         '\n\n' +
         stops
           .map(
