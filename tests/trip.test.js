@@ -2,9 +2,25 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { readFileSync } = require('node:fs')
 const vm = require('node:vm')
-const scripts = ['route', 'trip']
-  .map((name) => readFileSync('www/' + name + '.js', 'utf8'))
-  .join('\n')
+const html = readFileSync('www/index.html', 'utf8').replace(/\r\n/g, '\n')
+function source(name) {
+  return html
+    .split('<script id="' + name + '-source">')[1]
+    .split('</script>')[0]
+}
+const scripts = readFileSync('www/route.js', 'utf8') + '\n' + source('physics')
+test('browser scripts compile and match the content security policy', () => {
+  const { createHash } = require('node:crypto')
+  for (const name of ['engine', 'physics', 'play']) {
+    const code = source(name)
+    new vm.Script(code)
+    assert.ok(
+      html.includes(
+        "'sha256-" + createHash('sha256').update(code).digest('base64') + "'",
+      ),
+    )
+  }
+})
 function simulation() {
   const state = {
     distance: 4600,
@@ -111,4 +127,26 @@ test('steer through all turns at 55 km/h without touching barriers', () => {
     assert.equal(s.lastHit, -10, 'collision near ' + center)
     assert.ok(Math.abs(vm.runInContext('courseError', s)) < 0.13)
   }
+})
+test('stationary steering moves only the wheels and recentres on release', () => {
+  const s = simulation()
+  s.distance = 240
+  s.speed = 0
+  s.keys.add('KeyA')
+  for (let i = 0; i < 120; i++) s.advance(1 / 120)
+  assert.ok(
+    vm.runInContext(
+      'steerAngle < -.2 && yawRate === 0 && courseError === 0',
+      s,
+    ),
+  )
+  s.keys.clear()
+  for (let i = 0; i < 120; i++) s.advance(1 / 120)
+  assert.ok(
+    vm.runInContext(
+      'steerAngle === 0 && yawRate === 0 && courseError === 0',
+      s,
+    ),
+  )
+  assert.equal(s.distance, 240)
 })

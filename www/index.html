@@ -7,11 +7,50 @@
   />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob: 'self'"
+    content="default-src 'self'; script-src 'self' 'sha256-9f0umYTyFcFUEtMrZ051p37uf8byul6u63LtoxBBRCk=' 'sha256-wucrlw9A6+y1xk1HHyDEBcMstTzceeIMSQkDPEeKzgk=' 'sha256-ftsVU6C6TFMB4x3+u0o8BP3Dy1hftlNRb2k1HEqB7s0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob: 'self'"
   />
   <link rel="icon" href="data:," />
   <title>Броварчани 1.0</title>
   <link rel="stylesheet" href="style.css" />
+  <style>
+  #bar {
+    padding-top: max(14px, env(safe-area-inset-top));
+    padding-left: max(60px, env(safe-area-inset-left));
+    padding-right: max(70px, env(safe-area-inset-right));
+    align-items:flex-start;
+  }
+  #bar #fps {left:max(60px,env(safe-area-inset-left));top:calc(max(14px,env(safe-area-inset-top)) + 37px)}
+  #drive.cockpit #speed {
+    left:46%;bottom:30%;transform:translateX(-50%);right:auto;padding:0;color:#b8f0ff;background:transparent;
+    font:bold 2.85vh monospace;text-shadow:0 0 7px #43beff,0 1px 3px #051a32;
+    border:0;pointer-events:none;
+  }
+  #drive.cockpit #sub{bottom:auto;top:15%;max-width:50%;pointer-events:none}
+  @media(max-height:440px){#drive.cockpit #sub{top:23%;font-size:10px;padding:3px 6px}}
+  .touchscreen #touch {
+    display:flex;position:absolute;bottom:0;width:100%;background:none;gap:clamp(3px,1vw,10px);
+    padding:8px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+    pointer-events:none
+  }
+  .touchscreen #touch button {
+    touch-action:none;pointer-events:auto;min-width:0;
+    min-height:clamp(44px,14vh,76px);font-size:clamp(10px,1.8vw,17px);
+    padding:0 clamp(6px,1.65vw,22px);
+  }
+  .touchscreen #touch button:nth-child(3){margin-left:auto}
+  .touchscreen #touch button[data-key=KeyW]{min-width:13vw}
+  @media(max-width:1050px){
+    #bar{flex-wrap:wrap;gap:3px;font-size:10px}
+    #bar button{font-size:10px;padding:5px}
+    #bar #fps{position:static;font-size:9px}
+    #bar>div:last-child{max-width:100%;margin-left:auto;flex-direction:row;gap:8px}
+    #bar #trip{position:static;transform:none;padding:3px 6px}
+  }
+  @media(max-width:440px){
+    .touchscreen #touch button{padding:0 4px;border-radius:10px}
+    .touchscreen #touch button[data-key=KeyR]{min-width:24px}
+  }
+  </style>
   <body>
     <canvas id="view"></canvas>
     <section id="garage">
@@ -58,8 +97,8 @@
       <button id="home">☰ Гараж</button><output id="speed"></output
       ><output id="sub"></output>
       <div id="touch">
-        <button aria-label="Вліво" data-key="KeyA">◀</button
-        ><button aria-label="Вправо" data-key="KeyD">▶</button
+        <button aria-label="Вліво" data-key="KeyA">Вліво</button
+        ><button aria-label="Вправо" data-key="KeyD">Вправо</button
         ><button aria-label="Задній хід" data-key="KeyR">R</button
         ><button data-key="Space">Ручник</button
         ><button data-key="KeyS">Гальмо</button
@@ -85,10 +124,2856 @@
     <script src="route.js"></script>
     <script src="city.js"></script>
     <script src="grip.js"></script>
-    <script src="scene.js"></script>
+
     <script src="sound.js"></script>
-    <script src="trip.js"></script>
-    <script src="optics.js"></script>
-    <script src="game.js"></script>
+    <script id="engine-source">
+const T = THREE,
+  $ = (id) => document.getElementById(id),
+  PI = Math.PI
+const renderer = new T.WebGLRenderer({
+  canvas: $('view'),
+  alpha: true,
+  antialias: true,
+})
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.2
+const scene = new T.Scene(),
+  camera = new T.PerspectiveCamera(65, 1, 0.025, 310)
+const materials = new Map(),
+  cube = new T.BoxGeometry(),
+  tube = new T.CylinderGeometry(1, 1, 1, 24),
+  plane = new T.PlaneGeometry(),
+  pine = new T.ConeGeometry(1, 1, 7)
+function mat(c) {
+  if (typeof c === 'object') return c
+  if (!materials.has(c))
+    materials.set(
+      c,
+      c[0] === '!'
+        ? new T.MeshBasicMaterial({ color: c.slice(1) })
+        : new T.MeshLambertMaterial({ color: c }),
+    )
+  return materials.get(c)
+}
+function place(p, o, x = 0, y = 0, z = 0) {
+  p.add(o)
+  o.position.set(x, y, z)
+  return o
+}
+function group(p, x, y, z) {
+  return place(p, new T.Group(), x, y, z)
+}
+function mesh(p, g, c, x, y, z, w = 1, h = 1, d = 1) {
+  const m = place(p, new T.Mesh(g, mat(c)), x, y, z)
+  m.scale.set(w, h, d)
+  return m
+}
+function box(p, c, x, y, z, w, h, d) {
+  return mesh(p, cube, c, x, y, z, w, h, d)
+}
+function disc(p, c, x, y, z, r, d) {
+  const m = mesh(p, tube, c, x, y, z, r, d, r)
+  m.rotation.x = PI / 2
+  return m
+}
+function print(p, text, color, x, y, z, w, h, bg = null) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = Math.round((512 * h) / w)
+  const ctx = canvas.getContext('2d')
+  if (bg) {
+    ctx.fillStyle = bg
+    ctx.fillRect(0, 0, 512, canvas.height)
+  }
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = 'bold ' + canvas.height * 0.72 + 'px Arial'
+  ctx.fillStyle = color
+  ctx.shadowColor = color
+  ctx.shadowBlur = 8
+  ctx.fillText(text, 256, canvas.height / 2, 480)
+  const map = new T.CanvasTexture(canvas)
+  const m = mesh(
+    p,
+    plane,
+    new T.MeshBasicMaterial({ map, toneMapped: false, transparent: true }),
+    x,
+    y,
+    z,
+    w,
+    h,
+    1,
+  )
+  if (w > 3) {
+    m.material.fog = false
+    ctx.shadowBlur = 22
+    ctx.fillText(text, 256, canvas.height / 2, 480)
+  }
+  return m
+}
+const sky = place(scene, new T.HemisphereLight(0xd9eaff, 0x818ca6, 1)),
+  sun = place(scene, new T.DirectionalLight(0xfff5e6, 1), 4, 7, -4)
+const fill = place(scene, new T.DirectionalLight(0x89bdff, 0.65), -4, 3, 6)
+const studio = group(scene),
+  vehicle = group(scene),
+  body = new T.MeshPhongMaterial({ shininess: 65, specular: 0x888888 })
+const black = '#12171f',
+  glass = '#243544',
+  metal = '#8595a6',
+  white = '!#fff6ce',
+  red = '!#ff4033'
+mesh(studio, tube, '#202936', 0, -0.095, 0, 3.06, 0.18, 3.06)
+for (const r of [2.86, 3.02])
+  mesh(
+    studio,
+    new T.TorusGeometry(r, 0.012, 5, 96),
+    '!#738495',
+    0,
+    0,
+    0,
+  ).rotation.x = PI / 2
+const shadow = mesh(studio, tube, '#090b0f', 0, 0.001, 0, 1.25, 0.003, 2.35)
+function clearcoatMap() {
+  const sides = []
+  for (let face = 0; face < 6; face++) {
+    const tile = document.createElement('canvas')
+    tile.width = tile.height = 128
+    const brush = tile.getContext('2d'),
+      skyline = brush.createLinearGradient(0, 0, 0, 128)
+    skyline.addColorStop(0, '#354563')
+    skyline.addColorStop(0.34, '#c6d9ef')
+    skyline.addColorStop(0.48, '#1b202f')
+    skyline.addColorStop(0.54, '#f7bd87')
+    skyline.addColorStop(0.6, '#313449')
+    skyline.addColorStop(1, '#10131d')
+    brush.fillStyle = face === 2 ? '#96a9c9' : face === 3 ? '#222a37' : skyline
+    brush.fillRect(0, 0, 128, 128)
+    if (face !== 2 && face !== 3)
+      for (let k = 0; k < 6; k++) {
+        brush.fillStyle = '#ffd59c'
+        brush.fillRect(k * 23 + 2, 52, 2, 14)
+      }
+    sides.push(tile)
+  }
+  const env = new T.CubeTexture(sides)
+  env.needsUpdate = true
+  return env
+}
+const env = clearcoatMap()
+const pmrem = new THREE.PMREMGenerator(renderer)
+const reflections = pmrem.fromCubemap(env)
+pmrem.dispose()
+const windowGlass = new THREE.MeshStandardMaterial({
+  color: 0x182638,
+  metalness: 0.56,
+  roughness: 0.16,
+  envMap: reflections.texture,
+  envMapIntensity: 1.1,
+})
+body.envMap = env
+body.combine = T.AddOperation
+body.reflectivity = 0.075
+const tailLens = new T.MeshBasicMaterial({ color: 0xff2020, toneMapped: false })
+const tireSets = []
+function rearDetails(p, index, W, L, H, end, roofEnd, belt) {
+  const hatch = end > L - 0.39
+  const spoilerZ = hatch ? roofEnd + 0.09 : L - 0.13
+  const spoilerY = hatch ? H + 0.072 : belt + 0.134
+  const wing = softBox(
+    p,
+    body,
+    0,
+    spoilerY,
+    spoilerZ,
+    W * 1.93,
+    0.052,
+    0.22,
+    0.025,
+  )
+  wing.rotation.x = 0.13
+  box(p, black, 0, spoilerY - 0.023, spoilerZ + 0.114, W * 1.94, 0.034, 0.035)
+  box(p, tailLens, 0, spoilerY - 0.032, spoilerZ + 0.135, 0.46, 0.016, 0.015)
+  for (const side of [-1, 1]) {
+    box(
+      p,
+      black,
+      side * W * 0.65,
+      spoilerY - 0.059,
+      spoilerZ,
+      0.063,
+      0.118,
+      0.13,
+    )
+    box(p, black, side * 0.619, belt - 0.195, L + 0.054, 0.426, 0.216, 0.038)
+    box(p, tailLens, side * 0.62, belt - 0.157, L + 0.078, 0.352, 0.053, 0.021)
+    box(p, tailLens, side * 0.766, belt - 0.197, L + 0.078, 0.064, 0.141, 0.021)
+    box(
+      p,
+      '!#ffa753',
+      side * 0.526,
+      belt - 0.242,
+      L + 0.08,
+      0.146,
+      0.039,
+      0.018,
+    )
+    box(p, metal, side * 0.65, 0.402, L + 0.127, 0.205, 0.018, 0.024)
+    box(p, black, side * 0.6, 0.306, L + 0.06, 0.28, 0.1, 0.14)
+  }
+  box(p, black, 0, belt - 0.21, L + 0.055, 0.744, 0.24, 0.02)
+  print(
+    p,
+    'AI  2026  KI',
+    '#081122',
+    0,
+    belt - 0.226,
+    L + 0.072,
+    0.58,
+    0.149,
+    '#e2e8eb',
+  )
+  box(p, '!#137fe8', -0.269, belt - 0.207, L + 0.077, 0.039, 0.078, 0.005)
+  box(p, '!#fdcd41', -0.269, belt - 0.265, L + 0.077, 0.039, 0.038, 0.005)
+  print(p, 'Б', '#d7dbe4', 0, belt - 0.064, L + 0.069, 0.11, 0.107)
+  for (let i = 1; i < 8; i++) {
+    const q = i / 8
+    box(
+      p,
+      '#303647',
+      0,
+      belt + q * (H - belt - 0.055),
+      end * (1 - q) + roofEnd * q + 0.042,
+      W * 1.62,
+      0.005,
+      0.006,
+    )
+  }
+  if (hatch) {
+    disc(p, black, 0.23, belt + 0.047, end + 0.04, 0.032, 0.085)
+    box(p, black, 0, belt + 0.075, end + 0.062, 0.54, 0.021, 0.028).rotation.z =
+      -0.11
+    box(
+      p,
+      black,
+      -0.235,
+      belt + 0.105,
+      end + 0.046,
+      0.51,
+      0.026,
+      0.016,
+    ).rotation.z = -0.05
+  }
+  softBox(p, black, 0, belt - 0.088, L + 0.069, 0.18, 0.04, 0.023, 0.018)
+  for (const side of [-1, 1]) {
+    box(p, black, side * 0.39, belt - 0.205, L + 0.054, 0.009, 0.257, 0.01)
+    box(p, metal, side * 0.55, 0.48, L + 0.128, 0.46, 0.014, 0.012)
+    box(p, red, side * 0.65, 0.39, L + 0.132, 0.15, 0.023, 0.009)
+  }
+  const tip = disc(p, metal, -0.54, 0.267, L + 0.109, 0.073, 0.21)
+  disc(p, black, tip.position.x, tip.position.y, L + 0.22, 0.056, 0.023)
+}
+
+const models = [
+  ['ВАЗ-2109', 'FWD', 2.46, 4.02, 1.4, 1.91],
+  ['Daewoo Lanos', 'FWD', 2.52, 4.24, 1.43, 1.48],
+  ['VW Passat B5', 'FWD', 2.7, 4.67, 1.46, 1.58],
+  ['Skoda Octavia', 'FWD', 2.51, 4.51, 1.46, 1.85],
+  ['BMW E39', 'RWD', 2.83, 4.78, 1.43, 1.56],
+  ['Renault Logan', 'FWD', 2.63, 4.35, 1.55, 1.52],
+  ['Mitsubishi Lancer IX', 'FWD', 2.6, 4.48, 1.44, 1.49],
+  ['Mercedes Sprinter', 'RWD', 3.67, 5.9, 2.52, 2.88],
+  ['Позашляховик 4x4', 'AWD', 2.75, 4.6, 1.91, 2.21],
+  ['Ралійний корч', 'AWD', 2.49, 4.15, 1.39, 1.97],
+]
+const fleet = [],
+  front = []
+function car(index) {
+  if (fleet[index]) return fleet[index]
+  const [, drive, base, len, H, end] = models[index],
+    L = len / 2,
+    W = index === 7 ? 1 : 0.88,
+    R = index >= 7 && index !== 9 ? 0.41 : 0.342
+  tireSets[index] = []
+  const p = group(vehicle),
+    belt = H > 1.8 ? 1.17 : 0.94,
+    roofFront = index === 7 ? -1.48 : -0.44,
+    roofEnd = end - (index >= 7 && index !== 9 ? 0.13 : 0.52)
+  function shell(points, width, c, bevel) {
+    const shape = new T.Shape(points.map(([z, y]) => new T.Vector2(z, y)))
+    const geom = new T.ExtrudeGeometry(shape, {
+      depth: width * 2,
+      bevelEnabled: true,
+      bevelSegments: 2,
+      bevelSize: bevel,
+      bevelThickness: bevel,
+    })
+    const part = mesh(p, geom, c, width, 0, 0)
+    part.rotation.y = -PI / 2
+  }
+  shell(
+    [
+      [-L, 0.39],
+      [-L, belt - 0.18],
+      [-L + 0.15, belt - 0.09],
+      [-1, belt],
+      [L - 0.1, belt],
+      [L, belt - 0.12],
+      [L, 0.37],
+      [L - 0.18, 0.26],
+      [-L + 0.16, 0.26],
+    ],
+    W - 0.055,
+    body,
+    0.046,
+  )
+  shell(
+    [
+      [-1.2, belt],
+      [roofFront, H - 0.06],
+      [roofEnd, H - 0.06],
+      [end, belt],
+    ],
+    W - 0.124,
+    windowGlass,
+    0.035,
+  )
+  const middle = (roofFront + roofEnd) * 0.5
+  shell(
+    [
+      [roofFront - 0.07, H - 0.04],
+      [roofFront + 0.1, H + 0.014],
+      [middle, H + 0.044],
+      [roofEnd - 0.1, H + 0.014],
+      [roofEnd + 0.07, H - 0.04],
+    ],
+    W - 0.105,
+    body,
+    0.025,
+  )
+  for (const s of [-1, 1]) {
+    for (const [z, t] of [
+      [-1.2, roofFront],
+      [0.34, 0.34],
+      [end, roofEnd],
+    ]) {
+      const pillar = box(
+        p,
+        z === 0.34 ? black : body,
+        s * (W - 0.087),
+        (H + belt) / 2,
+        (z + t) / 2,
+        0.066,
+        Math.hypot(H - belt, t - z),
+        z === end ? 0.15 : 0.06,
+      )
+      pillar.rotation.x = Math.atan2(t - z, H - belt)
+    }
+    box(p, black, s * (W - 0.003), 0.49, 0, 0.025, 0.055, len - 0.18)
+    box(p, black, s * (W - 0.003), belt, 0.32, 0.02, 0.024, 2.84)
+    box(p, body, s * (W + 0.06), belt + 0.075, -0.96, 0.23, 0.115, 0.16)
+    box(p, metal, s * (W + 0.06), belt + 0.075, -0.875, 0.19, 0.08, 0.01)
+    for (const z of [0.23, 1.14]) {
+      box(p, black, s * W, belt - 0.13, z, 0.036, 0.04, 0.17)
+      box(p, '#363943', s * W, belt - 0.28, z + 0.13, 0.008, 0.54, 0.012)
+    }
+    for (const t of [-1, 1]) {
+      const arch = group(p, s * (W - 0.012), R, (t * base) / 2)
+      arch.rotation.y = (s * PI) / 2
+      mesh(arch, new THREE.TorusGeometry(R + 0.052, 0.04, 8, 28, PI), body)
+      mesh(
+        arch,
+        new THREE.TorusGeometry(R + 0.012, 0.023, 6, 28, PI),
+        black,
+        0,
+        0,
+        0.012,
+      )
+      const hub = group(p, s * (W - 0.064), R, (t * base) / 2)
+      const rolling = group(hub)
+      tireSets[index].push(rolling)
+      const wheel = group(rolling)
+      if (t === -1) front.push(hub)
+      wheel.rotation.z = PI / 2
+      function rim(c, y, r, h) {
+        mesh(wheel, tube, c, 0, -s * y, 0, r, h, r)
+      }
+      rim(black, 0, R, 0.25)
+      rim(metal, 0.13, R * 0.71, 0.02)
+      rim('#242a30', 0.146, R * 0.62, 0.018)
+      for (let j = 0; j < 6; j++)
+        box(
+          wheel,
+          '#b5bec8',
+          0,
+          -s * 0.165,
+          0,
+          0.052,
+          0.018,
+          R * 1.24,
+        ).rotation.y = (j * PI) / 6
+      rim(black, 0.18, 0.067, 0.03)
+    }
+    box(p, black, s * 0.56, belt - 0.247, -L - 0.05, 0.53, 0.205, 0.04)
+    box(p, white, s * 0.54, belt - 0.24, -L - 0.074, 0.39, 0.14, 0.018)
+    box(p, '!#ffaf32', s * 0.79, belt - 0.24, -L - 0.075, 0.083, 0.14, 0.02)
+  }
+  for (const t of [-1, 1])
+    softBox(p, black, 0, 0.425, t * (L + 0.032), W * 2, 0.15, 0.16, 0.06)
+  box(p, black, 0, belt - 0.25, -L - 0.05, 0.63, 0.2, 0.03)
+  for (let j = 0; j < 4; j++)
+    box(p, metal, 0, belt - 0.32 + j * 0.043, -L - 0.07, 0.61, 0.009, 0.01)
+  print(
+    p,
+    'AI  2026  KI',
+    '#162032',
+    0,
+    0.44,
+    -L - 0.12,
+    0.49,
+    0.115,
+    '#ffffff',
+  ).rotation.y = PI
+  rearDetails(p, index, W, L, H, end, roofEnd, belt)
+  fleet[index] = p
+  return p
+}
+const world = group(scene),
+  chunks = [],
+  gates = []
+function onRoad(o, d, lane = 0, y = 0) {
+  const a = heading(d)
+  o.position.set(
+    coordinate(routeX, d) + lane * Math.cos(a),
+    y,
+    coordinate(routeZ, d) + lane * Math.sin(a),
+  )
+  o.rotation.y = -a
+  return o
+}
+const snowColor = '#b6c9e0',
+  amber = '!#ffda92'
+const colors = [
+  '#55edff',
+  '#ff8039',
+  '#78bcff',
+  '#ffbc68',
+  '#ffe047',
+  '#ff8ade',
+  '#99ff72',
+  '#ff6262',
+  '#ffda4b',
+]
+function batch(chunk) {
+  const sets = new Map()
+  for (const m of chunk.children) {
+    if (
+      m.isInstancedMesh ||
+      !m.isMesh ||
+      m.geometry === plane ||
+      m.material.isShaderMaterial
+    )
+      continue
+    const key = m.geometry.id + '-' + m.material.id
+    if (!sets.has(key)) sets.set(key, [])
+    sets.get(key).push(m)
+  }
+  for (const list of sets.values()) {
+    if (list.length < 2) continue
+    const a = new T.InstancedMesh(
+      list[0].geometry,
+      list[0].material,
+      list.length,
+    )
+    list.forEach((m, i) => {
+      m.updateMatrix()
+      a.setMatrixAt(i, m.matrix)
+      chunk.remove(m)
+    })
+    chunk.add(a)
+  }
+}
+const lightOrigin = new T.Vector2(),
+  lightDirection = new T.Vector2()
+const asphalt = document.createElement('canvas')
+asphalt.width = 512
+asphalt.height = 512
+const grit = asphalt.getContext('2d'),
+  pixels = grit.createImageData(512, 512)
+for (let y = 0; y < 512; y++)
+  for (let x = 0; x < 512; x++) {
+    const offset = Math.abs((x - 256) / 32)
+    const rut = Math.abs(
+      Math.abs(offset - 3 + 0.077 * Math.sin((y * PI) / 128)) - 0.87,
+    )
+    const snowDepth = Math.min(1, Math.max(0, (offset - 4.85) * 0.85))
+    let c =
+      86 +
+      snowDepth * 80 +
+      Math.random() * 51 +
+      5 * Math.sin(x * 7) +
+      8 * Math.sin(x * 0.71 + y * 0.016)
+    if (rut < 0.35) c -= (57 + Math.random() * 20) * (1 - (rut * rut) / 0.123)
+    if (offset > 4.75)
+      c += 17 * Math.sin(x * 0.254 + y * 0.044) + Math.random() * 21
+    if (rut < 0.22 && (y + Math.round(rut * 15)) % 7 === 0) c += 23
+    if ((offset < 0.09 && y < 224) || Math.abs(offset - 5.55) < 0.065) c += 72
+    const index = (y * 512 + x) * 4
+    pixels.data[index] = pixels.data[index + 1] = pixels.data[index + 2] = c
+    pixels.data[index + 3] = 255
+  }
+grit.putImageData(pixels, 0, 0)
+const tracks = new T.CanvasTexture(asphalt)
+tracks.wrapS = tracks.wrapT = T.RepeatWrapping
+tracks.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
+const roadUniforms = {
+  origin: { value: lightOrigin },
+  forward: { value: lightDirection },
+  lamp: { value: 1 },
+  tracks: { value: tracks },
+}
+const pavement = new T.ShaderMaterial({
+  uniforms: roadUniforms,
+  side: T.DoubleSide,
+  vertexShader: `
+varying vec2 at;
+varying vec2 roadUV;
+void main(){
+ at=position.xz;
+ roadUV=uv;
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+}`,
+  fragmentShader: `
+uniform vec2 origin,forward;
+uniform sampler2D tracks;
+uniform float lamp;
+varying vec2 at;
+varying vec2 roadUV;
+void main(){
+ vec2 delta=at-origin;
+ float z=dot(delta,forward);
+ float side=abs(dot(delta,vec2(-forward.y,forward.x)));
+ float reach=max(z-1.8,0.);
+ float width=.4+reach*.29;
+ float leftBeam=1.-smoothstep(.23*width,width,abs(side-.56-.038*reach));
+ float rightBeam=1.-smoothstep(.23*width,width,side+.56+.038*reach);
+ float light=min(1.,leftBeam+.64*rightBeam);
+ light*=smoothstep(0.,3.,z)*(1.-smoothstep(7.,lamp>1.5?74.:38.,z))*step(.5,lamp);
+ float street=exp(-.013*pow(abs(mod(roadUV.y*16.+20.,40.)-20.),2.));
+ vec3 base=vec3(.155,.216,.34)+vec3(.47,.235,.08)*street+vec3(1.02,1.04,1.1)*light;
+ float snow=texture2D(tracks,roadUV).r;
+ float icy=smoothstep(.20,.41,abs(roadUV.x-.5));
+ float lampPhase=mod(roadUV.y*16.+10.,40.)-20.;
+ float spec=exp(-.016*lampPhase*lampPhase)*exp(-65.*pow(abs(abs(roadUV.x-.5)-.32),2.));
+ float breakup=texture2D(tracks,roadUV*vec2(2.1,5.4)).r;
+ base+=vec3(1.,.62,.28)*spec*clamp(breakup*1.15,.05,.92);
+ float droplets=texture2D(tracks,roadUV*vec2(.82,11.7)).r;
+ float paths=abs(abs(roadUV.x-.5)-.188);
+ float slick=1.-smoothstep(.006,.043,abs(paths-.054));
+ float pools=smoothstep(.22,.62,droplets*.58+breakup*.42);
+ base+=vec3(.24,.39,.64)*slick*(.46+pools)*(1.-light*.66);
+ float glint=exp(-98.*pow(abs(abs(roadUV.x-.5)-.27),2.));
+ base+=vec3(1.,.56,.22)*glint*street*(.24+pools*1.2);
+ base+=icy*vec3(.09,.21,.34)*(.3+breakup);
+ base+=vec3(.17,.18,.19)*step(.74,snow);
+ gl_FragColor=vec4(mix(base*snow,vec3(.027,.043,.078),smoothstep(65.,235.,length(delta))),1.);
+}`,
+})
+function ribbon(chunk, start) {
+  const coords = [],
+    uv = [],
+    indices = []
+  const begin = start === 0 ? -16 : start
+  for (let d = begin; d <= start + 200; d++) {
+    const a = heading(d)
+    for (const s of [-1, 1]) {
+      coords.push(
+        (d < 0 ? 0 : routeX[d]) + s * 8 * Math.cos(a),
+        0,
+        (d < 0 ? -d : routeZ[d]) + s * 8 * Math.sin(a),
+      )
+      uv.push((s + 1) / 2, d / 16)
+    }
+    const n = (d - begin) * 2
+    if (n) indices.push(n - 2, n - 1, n, n, n - 1, n + 1)
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geo.setIndex(indices)
+  mesh(chunk, geo, pavement, 0, 0, 0)
+}
+
+function surfaceMap(paint, repeatX, repeatY) {
+  const tile = document.createElement('canvas')
+  tile.width = tile.height = 512
+  const ctx = tile.getContext('2d')
+  paint(ctx)
+  const map = new T.CanvasTexture(tile)
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.repeat.set(repeatX, repeatY)
+  map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
+  return map
+}
+const masonry = surfaceMap(
+  (ctx) => {
+    ctx.fillStyle = '#f4f5fa'
+    ctx.fillRect(0, 0, 512, 512)
+    for (let i = 0; i < 19000; i++) {
+      ctx.fillStyle = i % 2 ? '#554b4721' : '#37353815'
+      ctx.fillRect(
+        Math.random() * 512,
+        Math.random() * 512,
+        Math.random() * 2,
+        Math.random() * 4,
+      )
+    }
+    for (let y = 0; y < 512; y += 128) {
+      const shade = ctx.createLinearGradient(0, y, 0, y + 128)
+      shade.addColorStop(0, '#1b1a2480')
+      shade.addColorStop(0.17, '#1113210f')
+      shade.addColorStop(1, '#ffffff08')
+      ctx.fillStyle = shade
+      ctx.fillRect(0, y, 512, 128)
+      ctx.fillStyle = '#383c48'
+      ctx.fillRect(0, y, 512, 2)
+      for (let x = 0; x < 512; x += 128) {
+        ctx.fillStyle = '#3f435160'
+        ctx.fillRect(x, y, 2, 128)
+        ctx.fillStyle = '#ffffffaa'
+        ctx.fillRect(x + 2, y, 1, 128)
+        for (let j = 0; j < 6; j++) {
+          ctx.fillStyle = '#181b2616'
+          ctx.fillRect(
+            x + Math.random() * 120,
+            y + 1,
+            1 + Math.random() * 3,
+            Math.random() * 65,
+          )
+        }
+      }
+    }
+  },
+  1,
+  1,
+)
+const powder = surfaceMap(
+  (ctx) => {
+    ctx.fillStyle = '#b4c7e4'
+    ctx.fillRect(0, 0, 512, 512)
+    for (let j = 0; j < 4200; j++) {
+      const x = Math.random() * 512,
+        y = Math.random() * 512
+      ctx.fillStyle = j % 3 ? '#566b9228' : '#ffffff57'
+      ctx.beginPath()
+      ctx.ellipse(x, y, Math.random() * 10, Math.random() * 2, 0, 0, 6.283)
+      ctx.fill()
+    }
+  },
+  4,
+  1,
+)
+const snowBank = new T.MeshLambertMaterial({ map: powder, emissive: 0x172337 })
+const architecture = new T.MeshBasicMaterial({
+  map: masonry,
+  vertexColors: true,
+  side: T.DoubleSide,
+  toneMapped: false,
+})
+const buildings = {}
+for (const [name, [xyz, colors, faces]] of Object.entries(cityData)) {
+  const positions = [],
+    tints = []
+  for (let i = 0; i < faces.length; i += 4) {
+    const tint = new T.Color(colors[faces[i + 3]])
+    for (let k = 0; k < 3; k++) {
+      const index = 3 * faces[i + k]
+      positions.push(
+        xyz[index] * 0.01,
+        xyz[index + 1] * 0.01,
+        xyz[index + 2] * 0.01,
+      )
+      tints.push(tint.r, tint.g, tint.b)
+    }
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  geo.computeVertexNormals()
+  const uv = []
+  const normal = geo.attributes.normal
+  for (let i = 0; i < normal.count; i++) {
+    const side = Math.abs(normal.getX(i)) > 0.6
+    const top = Math.abs(normal.getY(i)) > 0.6
+    const bright = tints[i * 3] > 0.53
+    if (bright) uv.push(0.37, 0.36)
+    else
+      uv.push(
+        positions[i * 3 + (side ? 2 : 0)] / 12,
+        positions[i * 3 + (top ? 2 : 1)] / 12,
+      )
+    const warm = bright && tints[3 * i + 2] < tints[3 * i] * 0.8
+    const shade = warm
+      ? 1.32
+      : 0.7 + normal.getY(i) * 0.31 + normal.getZ(i) * 0.16
+    for (let k = 0; k < 3; k++) tints[3 * i + k] *= shade
+  }
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geo.setAttribute('color', new T.Float32BufferAttribute(tints, 3))
+  buildings[name] = geo
+  delete cityData[name]
+}
+function landmark(p, name, x, z, rotation = 0, size = 1) {
+  const model = mesh(
+    p,
+    buildings[name],
+    architecture,
+    x,
+    0,
+    z,
+    size,
+    size,
+    size,
+  )
+  model.rotation.y = rotation
+  return model
+}
+function blockSide(p, d, x, s, curve) {
+  const park = (d >= 400 && d <= 480) || (d >= 1000 && d <= 1080)
+  const forest = d >= 1480 && d < 4240
+  const service = [1700, 2630, 3680].some((at) => Math.abs(d - at) < 50)
+  if (forest && service && s === 1) {
+    if (d === 1700 || d === 2630 || d === 3680) {
+      landmark(p, 'station', x + 23, -d, -0.5)
+      box(p, '#384155', x + 25, 0.001, -d, 32, 0.02, 46)
+      box(p, '#143a64', x + 11, 3, -d + 13, 3.5, 6, 0.28)
+      print(p, 'АЗС', '#92ecff', x + 11, 5, -d + 13.2, 3, 1.25, '#0f2f58')
+      print(p, '95   58.90', '#fff1ad', x + 11, 3.7, -d + 13.2, 3, 0.8)
+      print(p, 'ДП   56.40', '#a4ffaf', x + 11, 2.8, -d + 13.2, 3, 0.8)
+    }
+    return
+  }
+  if (forest || park || curve) {
+    for (let j = 0; j < (forest ? 3 : 2); j++) {
+      const X = x + s * (14 + j * 7 + Math.sin(d) * 2)
+      landmark(
+        p,
+        'spruce',
+        X,
+        -d + Math.cos(d + j) * 4,
+        d * 0.07 + j,
+        0.58 + Math.abs(Math.cos(37 * j + d)) * 0.76,
+      )
+    }
+    if (park && d % 20 === 0) {
+      box(p, black, x + s * 11, 1.65, -d, 0.1, 3.3, 0.1)
+      disc(p, amber, x + s * 11, 3.4, -d, 0.33, 0.52)
+    }
+    return
+  }
+  if (d % 30 === 0 && !(s === -1 && d > 80 && d < 150)) {
+    const tall = d >= 5600 || Math.sin(d * s * 0.12) > 0.52
+    landmark(
+      p,
+      tall ? 'tower' : 'residence',
+      x + s * (39 + Math.sin(d * 0.04) * 6),
+      -d,
+      -s * 1.26,
+      0.91,
+    )
+  }
+  if (d % 100 === 0 && d > 0) {
+    landmark(p, 'shelter', x + s * 11, -d, (-s * PI) / 2)
+    box(p, metal, x + s * 9.3, 1.5, -d + 3, 0.08, 3, 0.08)
+    print(p, 'BUS', '#ffffff', x + s * 9.3, 3, -d + 3, 1.15, 0.89, '#1659a7')
+  }
+  if (d % 100 === 70 && s === 1) {
+    landmark(p, 'spruce', x + 13, -d, 0, 0.88)
+    landmark(p, 'spruce', x + 17, -d + 5, 0, 0.61)
+  }
+  if (d % 100 === 30 && s === 1 && d < 600 && Math.floor(d / 100) % 2 === 0) {
+    landmark(p, 'diner', x + 18, -d, -0.46, 0.83)
+    print(
+      p,
+      'КАВА',
+      '#ffdda4',
+      x + 15.76,
+      3.84,
+      -d + 4.52,
+      5,
+      1.18,
+      '#251818',
+    ).rotation.y = -0.46
+  }
+}
+function attraction(p, d, x) {
+  const i = Math.floor(d / 100),
+    s = i === 9 || i === 13 ? -1 : i % 2 ? 1 : -1
+  if (i === 13) {
+    box(p, metal, x - 8, 3, -d, 0.15, 6, 0.15)
+    print(p, 'КИЇВ →', '#fff', x - 8, 5.56, -d + 0.1, 5, 1.7, '#13477e')
+    return
+  }
+  const name =
+    i === 0
+      ? 'terminal'
+      : i === 4 || i === 10
+        ? 'park'
+        : i === 7 || i === 8
+          ? 'diner'
+          : i === 11
+            ? 'residence'
+            : 'shop'
+  const angle = -s * (i === 0 ? 0.2 : 0.42),
+    X = x + s * (i === 0 ? 28 : 18)
+  const depthOffset = i === 0 ? -79 : 0
+  landmark(p, name, X, -d + depthOffset, angle)
+  const depth = i === 0 ? 13.1 : i === 11 ? 8.5 : name === 'park' ? 0.49 : 5.87
+  const width = i === 0 ? 15 : i === 11 ? 17 : 10.7
+  const y = i === 0 ? 7.58 : i === 11 ? 3.68 : name === 'park' ? 5.6 : 4.68
+  print(
+    p,
+    signs[i],
+    colors[i % 9],
+    X + Math.sin(angle) * depth,
+    y,
+    -d + depthOffset + Math.cos(angle) * depth,
+    width,
+    i === 0 ? 3.2 : 1.54,
+    '#111723',
+  ).rotation.y = angle
+}
+
+function district(start) {
+  const p = group(world),
+    river = start >= 4800 && start < 5600
+  chunks.push(p)
+  const bounds = (p.userData.bounds = new T.Box3())
+  const point = new T.Vector3()
+  for (let d = start; d < start + 200; d += 10) {
+    const x = routeX[d],
+      a = heading(d),
+      first = p.children.length
+    bounds.expandByPoint(point.set(x, 0, routeZ[d]))
+    const curve = Math.abs(heading(d + 5) - heading(d - 5)) > 0.01
+    box(
+      p,
+      river ? '#254560' : snowColor,
+      x,
+      river ? -5 : -0.32 - 0.003 * Math.cos(d),
+      -d,
+      river ? 650 : 160,
+      0.5,
+      curve ? 26 : 10.05,
+    )
+    function strip(c, lane, y, w, h, len = 10.36) {
+      const m = box(p, c, x + lane, y, -d, w, h, len)
+      if (curve && len > 10) m.scale.z = 12.1
+      return m
+    }
+    for (const s of [-1, 1]) {
+      if (curve && d % 20 === 0) {
+        const outside = heading(d + 5) > heading(d - 5) ? -1 : 1
+        if (s === outside) {
+          box(p, black, x + s * 7.85, 1.27, -d, 0.095, 2.4, 0.095)
+          print(
+            p,
+            s === 1 ? '❮' : '❯',
+            '#ffdd85',
+            x + s * 7.85,
+            1.85,
+            -d + 0.09,
+            1.1,
+            1.22,
+            '#a52d22',
+          )
+        }
+      }
+      if (!river && d % 20 === 0) {
+        box(p, black, x + s * 7.35, 0.51, -d, 0.104, 0.95, 0.104)
+        box(
+          p,
+          s === 1 ? '!#ff5422' : white,
+          x + s * 7.35,
+          0.85,
+          -d + 0.058,
+          0.09,
+          0.113,
+          0.018,
+        )
+      }
+      if (!river && d < 1450 && !curve && d % 100 < 70) {
+        strip(metal, s * 8.6, 0.81, 0.076, 0.078, 10.04)
+        strip(snowBank, s * 8.6, 0.88, 0.096, 0.065, 10.04)
+        for (let i = -5; i < 5; i += 2)
+          box(p, metal, x + s * 8.6, 0.41, -d + i, 0.075, 0.82, 0.075)
+      }
+      strip(snowBank, s * 7.79, 0.11, 0.93, 0.36)
+      if (!river)
+        strip(
+          snowBank,
+          s * 7.46,
+          0.055,
+          0.89,
+          0.19 + 0.08 * Math.sin(d * 0.54),
+        ).rotation.z = s * 0.22
+      if (d % 40 === 0) {
+        box(p, metal, x + s * 7.9, 3.6, -d, 0.14, 7.2, 0.14)
+        box(p, metal, x + s * 7, 7, -d, 2.1, 0.14, 0.14)
+        box(p, amber, x + s * 6.2, 6.88, -d, 0.69, 0.14, 0.42)
+      }
+      if (river) {
+        strip(metal, s * 8, 1, 0.15, 0.16)
+        if (d % 100 === 0 && s === 1) landmark(p, 'pylon', x, -d)
+        if (d % 40 === 0)
+          box(p, '!#79caff', x + s * 8, 1.1, -d, 0.25, 0.24, 0.35)
+        continue
+      }
+      blockSide(p, d, x, s, curve)
+    }
+    if (d % 100 === 40 && d < 1400) attraction(p, d, x)
+    for (let k = first; k < p.children.length; k++) {
+      const m = p.children[k],
+        dx = m.position.x - x,
+        dz = m.position.z + d
+      m.position.x = x + dx * Math.cos(a) - dz * Math.sin(a)
+      m.position.z = routeZ[d] + dx * Math.sin(a) + dz * Math.cos(a)
+      m.rotateOnWorldAxis(upAxis, -a)
+    }
+  }
+  bounds.expandByScalar(60)
+  batch(p)
+  ribbon(p, start)
+  p.updateMatrixWorld(true)
+  p.traverse((o) => (o.matrixAutoUpdate = false))
+}
+const upAxis = new T.Vector3(0, 1, 0)
+for (let d = 0; d < 6000; d += 200) district(d)
+for (const s of [-1, 1]) {
+  const base = onRoad(group(world), bridgeAt, s * 7.6, 1)
+  const pivot = group(base)
+  gates.push(pivot)
+  for (let j = 0; j < 10; j++)
+    box(
+      pivot,
+      j % 2 ? red : white,
+      -s * (j + 0.5) * 0.76,
+      0,
+      0,
+      0.76,
+      0.18,
+      0.18,
+    )
+}
+const flakes = new Float32Array(700 * 3)
+for (let i = 0; i < flakes.length; i++) flakes[i] = Math.random() * 50 - 25
+const snowGeo = new T.BufferGeometry()
+snowGeo.setAttribute('position', new T.BufferAttribute(flakes, 3))
+const dot = document.createElement('canvas')
+dot.width = dot.height = 32
+const dc = dot.getContext('2d'),
+  fade = dc.createRadialGradient(16, 16, 0, 16, 16, 16)
+fade.addColorStop(0, 'white')
+fade.addColorStop(0.36, '#ffffffaa')
+fade.addColorStop(1, '#ffffff00')
+dc.fillStyle = fade
+dc.fillRect(0, 0, 32, 32)
+const snow = place(
+  world,
+  new T.Points(
+    snowGeo,
+    new T.PointsMaterial({
+      color: 0xf6fcff,
+      size: 0.06,
+      opacity: 0.65,
+      map: new T.CanvasTexture(dot),
+      transparent: true,
+      depthWrite: false,
+    }),
+  ),
+)
+const fog = new THREE.FogExp2(0x070b14, 0.011),
+  night = new THREE.Color(0x070b14)
+const rig = group(scene)
+const headlights = []
+for (const side of [-1, 1]) {
+  const spot = place(
+    rig,
+    new THREE.SpotLight(0xffebcd, 4, 85, 0.31, 0.72),
+    side * 0.56,
+    0.74,
+    -1.96,
+  )
+  spot.target = group(rig, side * 1.65, -0.48, -28)
+  headlights.push(spot)
+}
+const lampPass = { value: 0 }
+const crossing = { value: 0 }
+function upholstered(base, shine, roughness) {
+  return new T.ShaderMaterial({
+    uniforms: {
+      pigment: { value: new T.Color(base) },
+      shine: { value: shine },
+      roughness: { value: roughness },
+      lampPass,
+      crossing,
+    },
+    vertexShader: `
+ varying vec3 n,eye,local;
+ void main(){
+   local=position;
+   n=normalize(normalMatrix*normal);
+   vec4 projected=modelViewMatrix*vec4(position,1.);
+   eye=-projected.xyz;
+   gl_Position=projectionMatrix*projected;
+ }`,
+    fragmentShader: `
+ varying vec3 n,eye,local;
+ uniform vec3 pigment;
+ uniform float shine,roughness,lampPass,crossing;
+ void main(){
+   vec3 N=normalize(n),V=normalize(eye);
+   vec3 lightDir=normalize(vec3(eye.x*3.,.68,-.42+lampPass*.7));
+   float warm=max(0.,dot(N,lightDir));
+   float edge=pow(1.-clamp(dot(N,V),0.,1.),2.);
+   float cool=max(0.,dot(N,normalize(vec3(.64,1.,-.64))));
+   float spec=pow(max(0.,dot(N,normalize(V+lightDir))),roughness);
+   float noise=fract(sin(dot(floor(local*1700.),vec3(4.74,13.42,8.1)))*328.14)-.5;
+   vec3 amb=vec3(.29,.31,.39)+vec3(.15,.21,.27)*max(0.,N.y);
+   vec3 orange=vec3(1.,.59,.27);
+   vec3 color=pigment*(amb+orange*(.33+.63*lampPass)*warm+noise*.041);
+   color+=shine*(spec*orange*(.25+lampPass)+edge*(warm*.47*orange+cool*vec3(.22,.36,.58)));
+   color+=vec3(.53,.68,.91)*crossing*(.22*cool+spec*.45);
+   gl_FragColor=vec4(color,1.);
+ }`,
+  })
+}
+const leather = upholstered(0x282026, 0.36, 28)
+const graphite = upholstered(0x282734, 0.23, 42)
+const brushed = upholstered(0xa4aaba, 0.5, 55)
+const sleeve = upholstered(0x242734, 0.09, 8)
+const skin = upholstered(0xc37e5d, 0.21, 13)
+const handGeometry = new T.BufferGeometry()
+handGeometry.setAttribute(
+  'position',
+  new T.Float32BufferAttribute(gripData[0], 3),
+)
+handGeometry.scale(0.0001, 0.0001, 0.0001)
+handGeometry.setIndex(gripData[1])
+handGeometry.computeVertexNormals()
+function softBox(parent, material, x, y, z, w, h, d, r) {
+  const shape = new T.Shape()
+  const a = w / 2,
+    b = h / 2
+  shape.moveTo(-a + r, -b)
+  shape.lineTo(a - r, -b)
+  shape.quadraticCurveTo(a, -b, a, -b + r)
+  shape.lineTo(a, b - r)
+  shape.quadraticCurveTo(a, b, a - r, b)
+  shape.lineTo(-a + r, b)
+  shape.quadraticCurveTo(-a, b, -a, b - r)
+  shape.lineTo(-a, -b + r)
+  shape.quadraticCurveTo(-a, -b, -a + r, -b)
+  const bevel = Math.min(0.004, r * 0.33)
+  const geom = new T.ExtrudeGeometry(shape, {
+    depth: d,
+    curveSegments: 5,
+    bevelSegments: 3,
+    bevelSize: bevel,
+    bevelThickness: bevel,
+  })
+  return mesh(parent, geom, material, x, y, z - d * 0.5)
+}
+
+const driverSeat = -0.37,
+  lookRight = 0.067
+const interior = group(rig, driverSeat, 1.43, 0)
+const cab = group(interior, 0, -0.32, -0.41),
+  hood = group(rig, 0, 0, 0)
+const bonnet = new T.PlaneGeometry(2, 1, 64, 16)
+const vertices = bonnet.attributes.position
+for (let i = 0; i < vertices.count; i++) {
+  const t = vertices.getY(i) + 0.5
+  const u = vertices.getX(i)
+  const ridge = Math.exp(-((Math.abs(u) - 0.71) ** 2) * 180)
+  vertices.setXYZ(
+    i,
+    u * (0.98 - 0.12 * t),
+    0.96 - 0.13 * t * t - 0.105 * u ** 6 + 0.029 * ridge,
+    -1.12 - t * 1.17 + 0.11 * u ** 4,
+  )
+}
+bonnet.computeVertexNormals()
+mesh(hood, bonnet, body)
+for (const side of [-1, 1]) {
+  softBox(hood, black, side * 0.443, 0.954, -1.493, 0.076, 0.018, 0.038, 0.009)
+}
+scene.add(camera)
+const trim = new T.MeshBasicMaterial({ transparent: true, opacity: 0.64 })
+box(cab, black, 0, -0.47, -0.68, 2.65, 0.51, 0.18)
+softBox(cab, graphite, 0, -0.167, -0.704, 2.6, 0.062, 0.175, 0.026)
+box(cab, trim, 0.66, -0.247, -0.577, 0.56, 0.0015, 0.008)
+softBox(cab, graphite, 0.63, -0.32, -0.594, 0.49, 0.128, 0.037, 0.014)
+softBox(cab, brushed, 0.6, -0.283, -0.57, 0.105, 0.009, 0.006, 0.003)
+softBox(cab, graphite, -0.397, -0.319, -0.395, 0.07, 0.285, 0.74, 0.027)
+box(cab, trim, -0.359, -0.233, -0.393, 0.004, 0.002, 0.65)
+box(cab, brushed, -0.352, -0.265, -0.411, 0.009, 0.021, 0.14).rotation.x = 0.09
+softBox(cab, graphite, -0.248, -0.186, -0.609, 0.125, 0.091, 0.058, 0.011)
+for (let i = 0; i < 7; i++)
+  box(cab, brushed, -0.25, -0.161 - i * 0.008, -0.573, 0.106, 0.002, 0.009)
+softBox(cab, leather, 0.296, -0.272, -0.6, 0.201, 0.268, 0.054, 0.021)
+softBox(cab, graphite, 0.296, -0.276, -0.561, 0.192, 0.24, 0.023, 0.014)
+for (let i = 0; i < 7; i++)
+  box(cab, brushed, 0.3, -0.159 - i * 0.007, -0.547, 0.164, 0.002, 0.009)
+box(cab, black, 0.3, -0.182, -0.538, 0.006, 0.059, 0.01)
+print(
+  cab,
+  'A/C     •     21°C     AUTO',
+  '#ffc164',
+  0.294,
+  -0.264,
+  -0.536,
+  0.138,
+  0.018,
+  '#151013',
+)
+
+const pillars = [-1, 1].map((side) => {
+  const pillar = box(interior, graphite, side, 0.04, -0.98, 0.038, 1.86, 0.038)
+  pillar.rotation.z = side * 0.15
+  return pillar
+})
+function gauge(x, r, max, step, caption) {
+  const y = -0.129
+  const face = document.createElement('canvas')
+  face.width = face.height = 384
+  const c = face.getContext('2d')
+  c.translate(192, 192)
+  const ring = c.createRadialGradient(0, 0, 65, 0, 0, 189)
+  ring.addColorStop(0, '#141417')
+  ring.addColorStop(0.88, '#221911')
+  ring.addColorStop(0.95, '#9b825a')
+  ring.addColorStop(1, '#0c0d12')
+  c.fillStyle = ring
+  c.beginPath()
+  c.arc(0, 0, 190, 0, 2 * PI)
+  c.fill()
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.font = 'bold 27px Arial'
+  c.shadowBlur = 8
+  c.shadowColor = '#ffab46'
+  for (let j = 0; j <= (max / step) * 5; j++) {
+    const a = -2.28 + (4.56 * j * step) / (5 * max)
+    c.save()
+    c.rotate(a)
+    c.fillStyle = j * step > max * 4.4 ? '#fe5828' : '#fff3c4'
+    c.fillRect(-2, -166, j % 5 ? 3 : 6, j % 5 ? 11 : 23)
+    c.restore()
+    if (j % 5 === 0) {
+      c.fillStyle = '#fff0cb'
+      c.fillText(String((j * step) / 5), 120 * Math.sin(a), -120 * Math.cos(a))
+    }
+  }
+  c.font = 'bold 19px Arial'
+  c.fillText(caption, 0, 74)
+  const dial = new T.MeshBasicMaterial({
+    map: new T.CanvasTexture(face),
+    transparent: true,
+  })
+  mesh(cab, plane, dial, x, y, -0.593, r * 2, r * 2, 1)
+  mesh(cab, new T.TorusGeometry(r, 0.003, 7, 48), brushed, x, y, -0.59)
+  const needle = group(cab, x, y, -0.582)
+  box(needle, '!#ff512e', 0, 0.37 * r, 0, 0.002, 0.84 * r, 0.002)
+  disc(needle, black, 0, 0, 0.003, 0.006, 0.005)
+  return needle
+}
+const speedNeedle = gauge(-0.079, 0.073, 220, 20, 'КМ/ГОД')
+const rpmNeedle = gauge(0.079, 0.073, 8, 1, '× 1000')
+
+softBox(cab, graphite, 0, -0.157, -0.648, 0.365, 0.192, 0.067, 0.071)
+for (let i = 0; i < 7; i++) {
+  box(cab, black, 0.22 + i * 0.025, -0.231, -0.538, 0.023, 0.027, 0.014)
+  box(
+    cab,
+    i === 3 ? red : white,
+    0.22 + i * 0.025,
+    -0.231,
+    -0.527,
+    0.007,
+    0.0014,
+    0.003,
+  )
+}
+print(cab, '△', '#ff5635', 0.295, -0.229, -0.519, 0.025, 0.024)
+print(cab, 'БРОВАРЧАНИ', '#cc7a43', 0.49, -0.224, -0.566, 0.172, 0.023)
+for (let i = 0; i < 2; i++) {
+  disc(cab, metal, 0.24 + i * 0.108, -0.301, -0.54, 0.023, 0.012)
+  disc(cab, black, 0.24 + i * 0.108, -0.301, -0.53, 0.018, 0.012)
+}
+
+softBox(cab, brushed, 0.72, -0.215, -0.587, 0.61, 0.006, 0.008, 0.002)
+box(cab, trim, 0.72, -0.222, -0.583, 0.61, 0.003, 0.003)
+softBox(cab, black, 0.295, -0.267, -0.525, 0.175, 0.036, 0.012, 0.006)
+print(
+  cab,
+  'FM   103.2    •    −7 °C',
+  '#8af5ff',
+  0.295,
+  -0.267,
+  -0.516,
+  0.153,
+  0.022,
+)
+for (const x of [0.24, 0.348]) {
+  mesh(cab, new T.TorusGeometry(0.021, 0.002, 6, 24), brushed, x, -0.31, -0.518)
+  box(cab, white, x, -0.299, -0.515, 0.002, 0.01, 0.004)
+}
+for (let i = 0; i < 9; i++) {
+  box(cab, graphite, 0.58 + i * 0.047, -0.131, -0.683, 0.035, 0.005, 0.051)
+}
+batch(cab)
+const wheel = group(cab, 0, -0.174, -0.467)
+wheel.scale.setScalar(0.96)
+mesh(wheel, new T.TorusGeometry(0.18, 0.018, 14, 64), leather)
+mesh(wheel, new T.TorusGeometry(0.164, 0.001, 6, 96), brushed, 0, 0, 0.009)
+box(wheel, trim, 0, 0.181, 0.018, 0.006, 0.03, 0.001)
+for (const sign of [-1, 1]) {
+  const branch = softBox(
+    wheel,
+    graphite,
+    sign * 0.115,
+    -0.011,
+    0,
+    0.124,
+    0.047,
+    0.022,
+    0.014,
+  )
+  branch.rotation.z = sign * 0.17
+  softBox(
+    wheel,
+    brushed,
+    sign * 0.112,
+    -0.035,
+    0.011,
+    0.103,
+    0.006,
+    0.006,
+    0.002,
+  ).rotation.z = sign * 0.17
+  for (let j = 0; j < 3; j++)
+    box(
+      wheel,
+      '!#aa956d',
+      sign * (0.098 + j * 0.014),
+      -0.006,
+      0.016,
+      0.006,
+      0.0013,
+      0.001,
+    )
+  softBox(
+    wheel,
+    graphite,
+    sign * 0.053,
+    -0.112,
+    -0.004,
+    0.026,
+    0.123,
+    0.02,
+    0.009,
+  ).rotation.z = sign * 0.34
+}
+softBox(wheel, graphite, 0, -0.014, 0, 0.177, 0.126, 0.053, 0.046)
+mesh(
+  wheel,
+  new T.TorusGeometry(0.033, 0.0023, 8, 48),
+  brushed,
+  0,
+  0.012,
+  0.033,
+  1.18,
+  0.83,
+  1,
+)
+print(wheel, 'Б', '#dfcfa9', 0, 0.012, 0.034, 0.045, 0.045)
+print(wheel, 'AIRBAG', '#847476', 0, -0.048, 0.034, 0.044, 0.009)
+const arms = []
+for (const s of [-1, 1]) {
+  const hand = group(wheel, s * 0.166, 0.064, 0.002)
+  mesh(hand, handGeometry, skin, 0, 0, 0, s, 1, 1)
+  const arm = mesh(
+    cab,
+    new T.CylinderGeometry(0.72, 1.27, 1, 20),
+    sleeve,
+    0,
+    0,
+    0,
+    0.044,
+    1,
+    0.044,
+  )
+  arms.push({
+    hand,
+    wrist: new T.Vector3(0.016 * s, -0.054, 0.038),
+    arm,
+    base: new T.Vector3(s * 0.28, -0.4, -0.21),
+    end: new T.Vector3(),
+  })
+  if (s < 0) {
+    box(hand, graphite, -0.018, -0.052, 0.037, 0.051, 0.034, 0.049)
+    disc(hand, brushed, -0.018, -0.052, 0.066, 0.026, 0.012)
+    disc(hand, black, -0.018, -0.052, 0.074, 0.022, 0.01)
+    for (let j = 0; j < 12; j++) {
+      const a = (j * PI) / 6
+      box(
+        hand,
+        white,
+        -0.018 + Math.sin(a) * 0.018,
+        -0.053 + Math.cos(a) * 0.018,
+        0.08,
+        0.0015,
+        0.003,
+        0.002,
+      ).rotation.z = -a
+    }
+    box(hand, white, -0.018, -0.045, 0.081, 0.003, 0.015, 0.003)
+  }
+}
+const up = new T.Vector3(0, 1, 0),
+  delta = new T.Vector3()
+const blades = []
+for (const x of [-0.395, 0.34]) {
+  const pivot = group(interior, x * 1.12, -0.462, -1.12)
+  box(pivot, black, 0, 0.4368, 0, 0.007, 0.874, 0.018)
+  box(pivot, graphite, 0, 0.605, 0.01, 0.014, 0.526, 0.006)
+  blades.push(pivot)
+}
+const pane = document.createElement('canvas')
+pane.width = 768
+pane.height = 432
+const wet = pane.getContext('2d'),
+  texture = new T.CanvasTexture(pane)
+texture.generateMipmaps = false
+texture.minFilter = T.LinearFilter
+const windshield = mesh(
+  interior,
+  plane,
+  new T.MeshBasicMaterial({
+    map: texture,
+    transparent: true,
+    depthWrite: false,
+  }),
+  0,
+  0,
+  -1.1424,
+  2.688,
+  1.512,
+  1,
+)
+function glassUpdate(angle, weather, active) {
+  if (weather === 2) {
+    windshield.visible = false
+    return
+  }
+  windshield.visible = true
+  wet.globalCompositeOperation = 'destination-out'
+  wet.fillStyle = 'rgba(0,0,0,.009)'
+  wet.fillRect(0, 0, 768, 432)
+  wet.globalCompositeOperation = 'source-over'
+  wet.fillStyle = weather ? '#b8dfff54' : '#faffff97'
+  for (let i = 0; i < 14; i++) {
+    wet.beginPath()
+    wet.ellipse(
+      Math.random() * 768,
+      Math.random() * 432,
+      0.81,
+      weather ? 2.4 : 1.08,
+      0,
+      0,
+      PI * 2,
+    )
+    wet.fill()
+    const dx = Math.random() * 768,
+      dy = Math.random() * 432
+    wet.beginPath()
+    wet.ellipse(dx, dy, 1.45, 0.88, 0, 0, PI)
+    wet.strokeStyle = '#e2f5ff97'
+    wet.lineWidth = 0.58
+    wet.stroke()
+  }
+  if (active) {
+    wet.globalCompositeOperation = 'destination-out'
+    for (let x = 260; x <= 491; x += 231) {
+      wet.beginPath()
+      wet.moveTo(x, 346)
+      wet.arc(x, 346, 250, -1.57 - angle - 0.39, -1.57 - angle + 0.39)
+      wet.fill()
+    }
+    wet.globalCompositeOperation = 'source-over'
+  }
+  texture.needsUpdate = true
+}
+const frustum = new T.Frustum(),
+  clipMatrix = new T.Matrix4()
+function cull(cam) {
+  cam.updateMatrixWorld()
+  clipMatrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+  frustum.setFromProjectionMatrix(clipMatrix)
+  for (let i = 0; i < chunks.length; i++) {
+    const chunk = chunks[i]
+    chunk.visible =
+      Math.abs(i * 200 + 100 - distance) < (fast ? 320 : 420) &&
+      frustum.intersectsBox(chunk.userData.bounds)
+  }
+}
+function utility(p, c) {
+  const truck = group(p)
+  box(truck, c, 0, 0.73, 0, 2, 0.83, 4.4)
+  box(truck, glass, 0, 1.37, 0.15, 1.86, 0.66, 2.4)
+  box(truck, c, 0, 1.74, 0.15, 1.94, 0.12, 2.57)
+  for (const s of [-1, 1]) {
+    box(truck, red, 0.73 * s, 0.8, 2.22, 0.41, 0.16, 0.06)
+    for (const t of [-1, 1])
+      mesh(truck, tube, black, s, 0.41, t * 1.48, 0.41, 0.25, 0.41).rotation.z =
+        PI / 2
+  }
+  return truck
+}
+const patrol = onRoad(utility(world, '#eef4ff'), 4785)
+patrol.rotation.y += PI / 2
+box(patrol, '!#1652cc', -1.01, 0.81, 0, 0.05, 0.34, 4.36)
+const badge = print(patrol, 'ПАТРУЛЬ', '#ffffff', -1.045, 0.81, 0, 2.8, 0.33)
+badge.rotation.y = -PI / 2
+const flashBlue = box(patrol, '!#2686ff', 0, 2.03, 0.43, 0.68, 0.5, 0.85)
+const flashRed = box(patrol, red, 0, 2.03, -0.43, 0.68, 0.5, 0.85)
+const checkpoint = group(world),
+  wreck = group(world),
+  plow = utility(world, '#f38a28'),
+  icePatch = group(world)
+for (let i = 0; i < 8; i++)
+  box(checkpoint, i % 2 ? red : white, i * 0.7 - 2.45, 0.88, 0, 0.7, 0.44, 0.28)
+for (const x of [-2, 2]) box(checkpoint, metal, x, 0.5, 0, 0.15, 1, 0.14)
+utility(wreck, '#a63325').rotation.y = 0.68
+const second = utility(wreck, '#aec3db')
+second.position.z = -4
+second.rotation.y = -0.54
+box(plow, '#ffc447', 0, 0.48, -2.66, 3.55, 0.92, 0.26).rotation.y = 0.18
+box(plow, amber, 0, 1.98, 0, 0.4, 0.4, 0.4)
+box(
+  icePatch,
+  new T.MeshBasicMaterial({
+    color: 0x83bfee,
+    transparent: true,
+    opacity: 0.26,
+    depthWrite: false,
+  }),
+  0,
+  0.024,
+  0,
+  11.2,
+  0.016,
+  84,
+)
+const props = [checkpoint, wreck, plow, icePatch]
+const traffic = []
+const glowMap = new T.CanvasTexture(dot)
+function halo(parent, color, x, y, z, w, h) {
+  const sprite = place(
+    parent,
+    new T.Sprite(
+      new T.SpriteMaterial({
+        map: glowMap,
+        color,
+        transparent: true,
+        opacity: 0.47,
+        toneMapped: false,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+      }),
+    ),
+    x,
+    y,
+    z,
+  )
+  sprite.scale.set(w, h, 1)
+  return sprite
+}
+for (let i = 0; i < 3; i++) {
+  const source = car([0, 2, 4][i])
+  source.visible = false
+  const auto = source.clone()
+  world.add(auto)
+  const paint = new T.MeshPhongMaterial({
+    color: [0xc6a878, 0x546577, 0x813423][i],
+    shininess: 62,
+  })
+  auto.traverse((m) => {
+    if (m.material === body) m.material = paint
+  })
+  batch(auto)
+  const length = models[[0, 2, 4][i]][3] / 2
+  traffic.push(auto)
+  const shadow = mesh(
+    auto,
+    plane,
+    new T.MeshBasicMaterial({
+      map: glowMap,
+      color: 0x000000,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+    }),
+    0,
+    0.05,
+    0,
+    4.8,
+    7.8,
+    1,
+  )
+  shadow.rotation.x = -PI / 2
+  for (const x of [-0.73, 0.73]) {
+    const lightTrail = mesh(
+      auto,
+      plane,
+      new T.MeshBasicMaterial({
+        map: glowMap,
+        color: 0xff4024,
+        transparent: true,
+        opacity: 0.24,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+      }),
+      x,
+      0.038,
+      3.7,
+      0.9,
+      5,
+      1,
+    )
+    lightTrail.rotation.x = -PI / 2
+  }
+  for (const s of [-1, 1]) {
+    halo(auto, 0xffedbe, s * 0.73, 0.72, -length - 0.22, 7, 3.6)
+    halo(auto, 0xff2716, s * 0.73, 0.76, length + 0.13, 1.8, 1.1)
+  }
+}
+const haze = mesh(
+  world,
+  new T.SphereGeometry(270, 32, 16),
+  new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
+    vertexShader: `varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec3 ray;void main(){
+    vec3 n=normalize(ray);
+    float wisps=sin(n.x*13.+n.z*8.+sin(n.y*46.))*sin(n.y*37.+n.x*6.);
+    float haze=exp(-abs(n.y)*6.)*(.87+.13*wisps);
+    gl_FragColor=vec4(vec3(.027,.043,.078)+haze*vec3(.132,.181,.27),1.);
+  }`,
+  }),
+)
+haze.renderOrder = -10
+const lampGlows = []
+for (let i = 0; i < 14; i++)
+  lampGlows.push(halo(world, 0xff9c45, 0, 0, 0, 8.4, 8.4))
+const moon = disc(world, '!#e8f3ff', 0, 0, 0, 2.45, 0.1)
+moon.material = new T.MeshBasicMaterial({ color: 0xfafcff, fog: false })
+const moonHalo = halo(world, 0x6198ff, 0, 0, 0, 46, 46)
+moonHalo.material.fog = false
+function updateLights(x, z) {
+  haze.position.set(x, 0, z)
+  for (let i = 0; i < lampGlows.length; i++) {
+    const d = Math.floor(distance / 40) * 40 + Math.floor(i / 2) * 40
+    const lamp = lampGlows[i]
+    lamp.visible = d < 6000
+    if (lamp.visible) onRoad(lamp, d, i % 2 ? 6.2 : -6.2, 6.78)
+  }
+  moon.position.set(x + 15, 28, z - 167)
+  moonHalo.position.copy(moon.position)
+}
+const followLight = place(rig, new T.PointLight(0xffdbac, 1, 9), -2, 4.2, 2.6)
+const cones = group(rig)
+const mistBeam = new T.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: T.AdditiveBlending,
+  side: T.BackSide,
+  uniforms: { opacity: { value: 0.1 } },
+  vertexShader: `
+ varying vec2 vUv;
+ void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+ `,
+  fragmentShader: `
+ uniform float opacity;
+ varying vec2 vUv;
+ void main(){
+  float strength=opacity*pow(vUv.y,2.)*(.6+.4*sin(vUv.x*6.283));
+  gl_FragColor=vec4(1.,.84,.56,strength);
+ }`,
+})
+for (const side of [-1, 1]) {
+  const ray = mesh(
+    cones,
+    new T.CylinderGeometry(0.16, 5.4, 1, 36, 1, true),
+    mistBeam,
+    side * 0.75,
+    0,
+    -0.5,
+  )
+  ray.rotation.x = PI / 2
+  ray.scale.z = 0.34
+}
+const rearGlow = group(vehicle)
+const contact = mesh(
+  rearGlow,
+  plane,
+  new T.MeshBasicMaterial({
+    map: glowMap,
+    color: 0x010204,
+    transparent: true,
+    opacity: 1,
+    depthWrite: false,
+  }),
+  0,
+  0.036,
+  0,
+  4.7,
+  8.2,
+  1,
+)
+contact.rotation.x = -PI / 2
+const backLights = []
+for (const side of [-1, 1]) {
+  const flare = halo(rearGlow, 0xff1d0a, side * 0.62, 0.8, 2.4, 1.38, 0.58)
+  flare.material.toneMapped = false
+  const reflection = mesh(
+    rearGlow,
+    plane,
+    new T.MeshBasicMaterial({
+      map: glowMap,
+      color: 0xff2515,
+      opacity: 0.41,
+      blending: T.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+    side * 0.65,
+    0.046,
+    3,
+    1.43,
+    3.9,
+    1,
+  )
+  reflection.rotation.x = -PI / 2
+  backLights.push({ flare, reflection })
+}
+const vaporGeo = new T.BufferGeometry(),
+  puffs = new Float32Array(22 * 3),
+  ages = new Float32Array(22)
+for (let i = 0; i < ages.length; i++) ages[i] = i / ages.length
+vaporGeo.setAttribute(
+  'position',
+  new T.BufferAttribute(puffs, 3).setUsage(T.DynamicDrawUsage),
+)
+vaporGeo.setAttribute(
+  'age',
+  new T.BufferAttribute(ages, 1).setUsage(T.DynamicDrawUsage),
+)
+const exhaust = place(
+  rearGlow,
+  new T.Points(
+    vaporGeo,
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { scale: { value: 300 } },
+      vertexShader: `
+ attribute float age;
+ uniform float scale;
+ varying float strength;
+ void main(){
+  vec4 local=modelViewMatrix*vec4(position,1.);
+  strength=(1.-age)*.045;
+  gl_Position=projectionMatrix*local;
+  gl_PointSize=clamp(scale*(.18+age*.85)/max(.1,-local.z),1.,140.);
+ }`,
+      fragmentShader: `
+ varying float strength;
+ void main(){
+  float mask=1.-smoothstep(.02,.5,length(gl_PointCoord-.5));
+  gl_FragColor=vec4(.85,.88,1.,strength*mask);
+ }`,
+    }),
+  ),
+)
+exhaust.frustumCulled = false
+function updateExterior(dt, light) {
+  const len = models[data.car][3] / 2
+  const braking = keys.has('Space') || keys.has('KeyS') || keys.has('ArrowDown')
+  const belt = models[data.car][4] > 1.8 ? 1.17 : 0.94
+  tailLens.color.set(braking ? 0xff5040 : 0xeb0e08)
+  followLight.intensity =
+    view === 2
+      ? 0.26 + 0.41 * Math.pow(Math.cos((distance * PI) / 40), 12)
+      : 0.18
+  rearGlow.visible = view === 2
+  for (const spot of headlights) {
+    spot.position.set(
+      Math.sign(spot.position.x) * 0.56,
+      belt - 0.24,
+      -len - 0.11,
+    )
+    spot.intensity = light === 0 ? 0 : light === 1 ? 3.1 : 5
+    spot.distance = light === 1 ? 42 : 85
+  }
+  cones.visible = light > 0
+  cones.position.set(0, belt - 0.25, -len)
+  cones.scale.z = light === 1 ? 20 : 35
+  mistBeam.uniforms.opacity = light === 1 ? 0.085 : 0.145
+  if (view !== 2) return
+  for (let i = 0; i < 2; i++) {
+    const lamp = backLights[i]
+    lamp.flare.position.z = len + 0.15
+    lamp.flare.position.y = belt - 0.175
+    lamp.flare.material.opacity = braking ? 0.94 : 0.62
+    lamp.reflection.position.z = len + 1.02
+    lamp.reflection.material.opacity = braking ? 0.65 : 0.32
+  }
+  exhaust.material.uniforms.scale.value = renderer.domElement.height
+  for (let i = 0; i < ages.length; i++) {
+    const age = (ages[i] = (ages[i] + dt * (0.86 + speed * 0.021)) % 1)
+    const drift = Math.sin(i * 3.1 + age * 6)
+    puffs[i * 3] = -0.54 + age * 0.17 * drift
+    puffs[i * 3 + 1] = 0.267 + age * (0.38 + 0.14 * Math.cos(i))
+    puffs[i * 3 + 2] = len + 0.24 + age * (0.66 + Math.min(1.9, speed * 0.02))
+  }
+  vaporGeo.attributes.position.needsUpdate = true
+  vaporGeo.attributes.age.needsUpdate = true
+}
+</script>
+    <script id="physics-source">
+const incidents = [
+  'Блокпост • об’їзд ліворуч',
+  'ДТП • об’їзд ліворуч',
+  'Снігоприбиральна машина • обгін ліворуч',
+  'Раптова ожеледиця',
+]
+const positions = new Float64Array(4),
+  warnings = new Uint8Array(4),
+  messages = []
+let activeIncident = -1,
+  surface = 0,
+  penaltyClock = 0,
+  alertLeft = 0,
+  scheduledAlert = 0,
+  gateLift = 1,
+  noticeLeft = 0
+let courseError = 0,
+  yawRate = 0,
+  steerAngle = 0,
+  roll = 0,
+  reverse = false
+const carsOnRoad = [
+  { start: 126, d: 126, lane: 2.95, v: 14 },
+  { start: 276, d: 276, lane: -3.15, v: -18 },
+  { start: 552, d: 552, lane: -3.15, v: -15 },
+]
+function resetTrip() {
+  courseError = yawRate = steerAngle = roll = 0
+  reverse = false
+  for (const car of carsOnRoad) car.d = car.start
+  messages.length = 0
+  penaltyClock = alertLeft = noticeLeft = 0
+  scheduledAlert = 4270 + Math.random() * 180
+  gateLift = 1
+  alert = false
+  opened = true
+  $('notice').hidden = true
+  warnings.fill(0)
+  const zones = [1550, 2150, 2930, 3770]
+  for (let i = 0; i < 4; i++) {
+    const d =
+      zones.splice(Math.floor(Math.random() * zones.length), 1)[0] +
+      Math.random() * 230
+    positions[i] = d
+    onRoad(props[i], d, i === 3 ? 0 : 3)
+  }
+}
+function notice(line) {
+  $('notice').textContent = line
+  $('notice').hidden = false
+  noticeLeft = 6
+}
+function radar(on) {
+  alert = on
+  alertLeft = on ? 28 : 0
+  const line = on
+    ? 'Повітряна тривога • міст закрито'
+    : 'Відбій • міст відкривається'
+  messages.unshift(Math.floor(elapsed) + ' с   ' + line)
+  if (messages.length > 12) messages.pop()
+  notice('Симуляція · Telegram • ' + line)
+  say(
+    on
+      ? 'Тривога! Міст перекрито. Зупинись перед шлагбаумом.'
+      : 'Відбій. Можемо їхати.',
+  )
+  if (dialog.open && dialog.dataset.app === 'radar') telegram()
+  hud()
+}
+function updateRadar(dt) {
+  if (noticeLeft > 0 && (noticeLeft -= dt) <= 0) $('notice').hidden = true
+  if (alert) {
+    alertLeft -= dt
+    if (alertLeft <= 0) radar(false)
+  } else if (distance >= scheduledAlert && distance < bridgeAt - 15) {
+    scheduledAlert = Infinity
+    radar(true)
+  }
+  gateLift = Math.max(0, Math.min(1, gateLift + (alert ? -1 : 1) * dt * 0.74))
+  opened = !alert && gateLift > 0.94
+  gates[0].rotation.z = gateLift * 1.48
+  gates[1].rotation.z = -gateLift * 1.48
+  patrol.visible = !opened
+  flashBlue.visible = Math.sin(elapsed * 17) > 0
+  flashRed.visible = !flashBlue.visible
+}
+function roadEvents(dt) {
+  activeIncident = -1
+  let icy = false
+  for (let i = 0; i < 4; i++) {
+    if (i === 2 && positions[i] - distance < 220 && positions[i] < 4180) {
+      positions[i] += dt * 6
+      onRoad(plow, positions[i], 3)
+    }
+    const gap = positions[i] - distance
+    props[i].visible = gap < 260 && gap > -180
+    if (gap < 165 && gap > -5) {
+      activeIncident = i
+      if (!warnings[i]) {
+        warnings[i] = 1
+        notice(incidents[i])
+        say(incidents[i])
+      }
+    }
+    if (i === 3 && Math.abs(gap) <= 42) icy = true
+  }
+  surface = surfaceAt(distance, lane, data.weather, icy)
+}
+function collision() {
+  if (elapsed - lastHit < 1.2) return
+  lastHit = elapsed
+  crash()
+  say('Ой! Обережно!')
+}
+function turnVelocity(speed, steerAngle) {
+  return (speed / 2.6) * Math.sin(steerAngle)
+}
+function advance(dt) {
+  roadEvents(dt)
+  const gas = keys.has('KeyW') || keys.has('ArrowUp'),
+    brake = keys.has('KeyS') || keys.has('ArrowDown'),
+    hand = keys.has('Space')
+  const direction =
+    Number(keys.has('KeyD') || keys.has('ArrowRight')) -
+    Number(keys.has('KeyA') || keys.has('ArrowLeft'))
+  steer += (direction - steer) * (1 - Math.exp(-(direction ? 6 : 11) * dt))
+  if (speed < 0.3) reverse = keys.has('KeyR')
+  const throttle = reverse ? keys.has('KeyR') : gas
+  const stopping = brake || (reverse ? !keys.has('KeyR') : keys.has('KeyR'))
+  const powertrain = models[data.car][1],
+    before = speed
+  speed = Math.max(
+    0,
+    Math.min(
+      reverse ? 16 : 208,
+      speed +
+        dt *
+          acceleration(
+            speed,
+            powertrain,
+            surface,
+            throttle && !hand,
+            stopping,
+            hand,
+          ),
+    ),
+  )
+  rpm +=
+    (850 + (speed % 47) * 115 + (gas ? 510 : 0) - rpm) * (1 - Math.exp(-8 * dt))
+  if (before < 130 && speed >= 130) say('Уже 130! Скинь швидкість, будь ласка.')
+  const v = speed / 3.6
+  const traction = grip[surface]
+  const bias = powertrain === 'RWD' ? 1.08 : powertrain === 'AWD' ? 1 : 0.96
+  const steeringRatio = 0.019 + 0.29 / (1 + (v * v) / 28)
+  const targetAngle = steer * steeringRatio
+  steerAngle += (targetAngle - steerAngle) * (1 - Math.exp(-18 * dt))
+  if (!direction && Math.abs(steerAngle) < 0.0001) steerAngle = 0
+  const angularVel = turnVelocity(reverse ? -v : v, steerAngle)
+  const desiredYaw = angularVel * bias * (hand ? 1.55 : 1)
+  const maxYaw = (10.8 * traction) / Math.max(3, v)
+  const yawTarget = Math.max(-maxYaw, Math.min(maxYaw, desiredYaw))
+  yawRate += (yawTarget - yawRate) * (1 - Math.exp(-dt * (4 + traction * 10)))
+  if (v < 0.05) {
+    yawRate = 0
+    slide = 0
+  }
+  const drift = slide
+  const slip = -yawRate * v * (hand ? 0.58 : 0.055 / traction)
+  slide += (slip - slide) * (1 - Math.exp(-dt * (2 + traction * 6)))
+  if (Math.abs(slide) > 3 && Math.abs(drift) <= 3)
+    say('Нас заносить! Тримай кермо!')
+  roll += (yawRate * v * 0.0038 - roll) * (1 - Math.exp(-dt * 6))
+  const oldAngle = heading(distance)
+  const curvature = heading(distance + 0.5) - heading(distance - 0.5)
+  const mid = courseError + yawRate * dt * 0.5
+  const signedV = reverse ? -v : v
+  const longitudinal =
+    (signedV * Math.cos(mid) - slide * Math.sin(mid)) / (1 - curvature * lane)
+  const lateral = signedV * Math.sin(mid) + slide * Math.cos(mid)
+  lane += lateral * dt
+  let limit = finish
+  if (!opened && distance < bridgeAt) limit = Math.max(distance, bridgeAt - 6)
+  for (let i = 0; i < 3; i++) {
+    const gap = positions[i] - distance
+    if (gap > 0 && gap < 12 && lane > (i === 0 ? -0.9 : 0.1))
+      limit = Math.min(limit, Math.max(distance, positions[i] - 6))
+  }
+  for (let i = 0; i < carsOnRoad.length; i++) {
+    const other = carsOnRoad[i]
+    const oldGap = other.d - distance
+    other.d += other.v * dt
+    if (other.d < distance - 130) other.d = distance + 380 + i * 94
+    if (other.d > distance + 720 && other.v > 0) other.d = distance + 345
+    if (other.v > 0 && other.d < bridgeAt && !opened)
+      other.d = Math.min(other.d, bridgeAt - 13)
+    if (
+      Math.abs(other.lane - lane) < 1.94 &&
+      oldGap >= 4.6 &&
+      other.d - distance - longitudinal * dt < 4.6
+    ) {
+      speed *= other.v < 0 ? 0.22 : 0.56
+      collision()
+      if (other.v > 0)
+        limit = Math.min(limit, Math.max(distance, other.d - 4.6))
+      else {
+        lane = Math.max(lane, -1.05)
+        courseError = 0.04
+      }
+    }
+  }
+  const moved = Math.max(
+    -distance,
+    Math.min(limit - distance, longitudinal * dt),
+  )
+  if (
+    (distance + moved >= limit && limit < finish && !reverse) ||
+    (distance + moved <= 0 && reverse)
+  ) {
+    if (speed > 7) collision()
+    speed = 0
+    slide = yawRate = 0
+  }
+  data.distance += Math.abs(moved)
+  distance += moved
+  courseError += yawRate * dt - (heading(distance) - oldAngle)
+  if (Math.abs(lane) > 6.55) {
+    const side = Math.sign(lane)
+    lane = side * 6.5
+    if (side * lateral > 0) {
+      speed *= Math.max(0.25, 0.88 - Math.abs(courseError))
+      courseError = -side * 0.045 * (reverse ? -1 : 1)
+      slide = yawRate = 0
+      collision()
+    }
+  }
+  return moved
+}
+function fee() {
+  return mode
+    ? Math.min(500, Math.max(0, Math.floor(penaltyClock - 190)) * 2)
+    : 0
+}
+function phone() {
+  panel('Смартфон', 'БРОВАРЧАНИ   /   ІГРОВІ СЕРВІСИ\n')
+  dialog.dataset.app = 'phone'
+  button(article, '✈  Telegram · Бровари | Київ Радар', telegram)
+  button(article, '→  Навігатор', () => {
+    panel(
+      'Навігатор',
+      navigation(distance, data.weather) +
+        '\n\n' +
+        stops
+          .map(
+            ([d, t]) =>
+              (d <= distance ? '✓  ' : '○  ') +
+              t +
+              '   ' +
+              (d / 1000).toFixed(2) +
+              ' км',
+          )
+          .join('\n') +
+        '\n',
+    )
+    back()
+  })
+  button(article, '♫  Музика', () => {
+    $('music').click()
+    back()
+  })
+  button(article, '₴  Моно / Каса', () => {
+    panel(
+      'Моно / Каса',
+      data.money +
+        ' ₴   •   Ігровий баланс\n' +
+        (mode
+          ? 'Винагорода за фініш   ' +
+            (500 - fee()) +
+            ' ₴\nШтраф   ' +
+            fee() +
+            ' ₴\nПісля 190 с — 2 ₴/с. Тривога зупиняє відлік.'
+          : 'Вільна їзда без штрафу') +
+        '\n',
+    )
+    back()
+  })
+}
+function back() {
+  button(article, '← До застосунків', phone)
+}
+function telegram() {
+  panel(
+    'Бровари | Київ Радар',
+    'Telegram • ігрова симуляція\n' +
+      (messages.join('\n') || 'Повідомлень немає') +
+      '\n',
+  )
+  dialog.dataset.app = 'radar'
+  if (!alert && distance < bridgeAt - 20)
+    button(article, 'Симулювати тривогу', () => {
+      if (distance > 4000) scheduledAlert = Infinity
+      radar(true)
+    })
+  back()
+}
+</script>
+
+    <script id="play-source">
+const preferences = window.Capacitor?.Plugins?.Preferences,
+  key = 'brovarchany'
+const disk = window.disk || {
+  async load() {
+    const value =
+      (preferences && (await preferences.get({ key })).value) ||
+      localStorage.getItem(key)
+    return value ? JSON.parse(value) : {}
+  },
+  async save(data) {
+    const value = JSON.stringify(data)
+    if (preferences) await preferences.set({ key, value })
+    localStorage.setItem(key, value)
+  },
+}
+let data,
+  queue = Promise.resolve()
+function persist() {
+  const snapshot = JSON.parse(JSON.stringify(data))
+  queue = queue
+    .then(() => disk.save(snapshot))
+    .catch((e) => {
+      $('error').textContent = 'Помилка запису • ' + e.message
+    })
+  return queue
+}
+const weather = ['Хуртовина', 'Ожеледиця', 'Ясно'],
+  lights = ['Вимкнено', 'Ближні', 'Дальні']
+let driving = false,
+  view = 2,
+  angle = 0,
+  yaw = 2.26,
+  fast = matchMedia('(pointer:coarse)').matches,
+  light = 1,
+  wiping = false,
+  phase = 0
+let distance = 0,
+  lane = 2,
+  speed = 0,
+  steer = 0,
+  elapsed = 0,
+  slide = 0,
+  subtitle = 0,
+  alert = false,
+  opened = false,
+  mode = 0,
+  lastHit = 0
+const dialog = document.querySelector('dialog'),
+  article = document.querySelector('article'),
+  keys = new Set(),
+  historyLog = [],
+  photos = []
+function button(parent, title, action, selected = false) {
+  const b = document.createElement('button')
+  b.textContent = title
+  b.onclick = action
+  b.classList.toggle('on', selected)
+  parent.append(b)
+  return b
+}
+function panel(title, copy = '') {
+  delete dialog.dataset.app
+  document.querySelector('h2').textContent = title
+  article.textContent = copy
+  if (!dialog.open) dialog.showModal()
+  resetInput()
+}
+function log(line) {
+  historyLog.unshift(Math.floor(elapsed) + ' с   ' + line)
+  historyLog.length = Math.min(historyLog.length, 32)
+}
+function say(line) {
+  log(line)
+  if (!data.passenger) return
+  $('sub').textContent = line
+  voice(line)
+  subtitle = 4
+}
+function saves() {
+  panel(
+    'Сейви',
+    'Версія ' +
+      data.saveVersion +
+      ' • ' +
+      data.money +
+      ' ₴ • Авто в гаражі ' +
+      data.garage.length +
+      '\n',
+  )
+  button(article, 'Зберегти', async () => {
+    await persist()
+    if (!$('error').textContent)
+      article.textContent = 'Збережено на цьому пристрої'
+  })
+  button(article, 'Імпорт JSON', () => $('restore').click())
+  button(article, 'Експорт JSON', async () => {
+    if (window.Capacitor?.isNativePlatform()) {
+      try {
+        await Capacitor.Plugins.SaveFile.exportJson({
+          value: JSON.stringify(data),
+        })
+      } catch (e) {
+        article.textContent = e.message
+      }
+      return
+    }
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify(data)], { type: 'application/json' }),
+    )
+    a.download = 'Brovarchany.json'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+  })
+}
+$('restore').onchange = async (e) => {
+  const file = e.target.files[0]
+  e.target.value = ''
+  if (!file) return
+  try {
+    if (file.size > 1000000) throw Error('Завеликий файл')
+    const raw = JSON.parse(await file.text())
+    if (
+      !raw ||
+      !(('money' in raw || 'cash' in raw) && ('garage' in raw || 'cars' in raw))
+    )
+      throw Error('Бракує даних')
+    const next = migrate(raw)
+    panel(
+      'Замінити прогрес?',
+      next.money + ' ₴ • Авто в гаражі ' + next.garage.length + '\n',
+    )
+    button(article, 'Підтвердити імпорт', async () => {
+      await queue
+      try {
+        await disk.save(next)
+        data = next
+        distance = finish
+        dialog.close()
+        changeScene(false)
+        refresh()
+      } catch (e) {
+        article.textContent = e.message
+      }
+    })
+    button(article, 'Скасувати', saves)
+  } catch {
+    panel('Імпорт', 'Некоректний JSON або несумісна версія. Прогрес збережено.')
+  }
+}
+function modes() {
+  panel('Заїзд', 'Бровари  →  Правий берег Києва  •  5.88 км\n')
+  button(article, 'Вільна їзда', () => start(0))
+  button(article, 'Кар’єра · 500 ₴ за фініш', () => start(1))
+  for (let i = 0; i < 3; i++)
+    button(
+      article,
+      weather[i],
+      () => {
+        data.weather = i
+        refresh()
+        modes()
+      },
+      data.weather === i,
+    )
+  button(article, 'Фари • ' + lights[light], () => {
+    light = (light + 1) % 3
+    refresh()
+    modes()
+  })
+}
+function photo() {
+  renderer.render(scene, camera)
+  photos.unshift($('view').toDataURL('image/jpeg', 0.9))
+  photos.length = Math.min(8, photos.length)
+  gallery()
+}
+function gallery() {
+  panel('Фотографії', photos.length ? '' : 'Зробіть знімок клавішею F2')
+  for (const src of photos) {
+    const a = document.createElement('a'),
+      img = new Image()
+    img.src = src
+    a.href = src
+    a.download = 'Brovarchany.jpg'
+    a.append(img)
+    article.append(a)
+  }
+}
+function moments() {
+  panel(
+    'Ігрові моменти',
+    historyLog.join('\n') || 'Події з’являться під час заїзду',
+  )
+}
+const menu = [
+  ['Заїзд', 'M6 3L21 12L6 21Z', modes],
+  [
+    'Миттєве повторне відкриття',
+    'M4 4V10H10 M4 10A9 9 0 1 1 5 17',
+    () => start(mode, true),
+  ],
+  [
+    'Знімки екрана',
+    'M2 7H7L9 4H15L17 7H22V20H2Z M16 13A4 4 0 1 1 8 13A4 4 0 1 1 16 13',
+    photo,
+  ],
+  [
+    'Режим перегляду фотографій',
+    'M3 4H21V20H3Z M3 17L9 11L14 16L17 13L21 17 M15 8H17',
+    gallery,
+  ],
+  ['Ігрові моменти', 'M2 12H7L10 4L14 20L17 12H22', moments],
+  [
+    'Ігрові фільтри',
+    'M5 4V20 M12 4V20 M19 4V20 M2 9H8 M9 15H15 M16 7H22',
+    () => {
+      panel('Ігрові фільтри')
+      ;['Оригінал', 'Крига', 'Ретро', 'Моно'].forEach((t, i) =>
+        button(article, t, () => {
+          $('view').style.filter = [
+            'none',
+            'hue-rotate(18deg) contrast(1.2)',
+            'sepia(.6)',
+            'grayscale(1)',
+          ][i]
+          dialog.close()
+        }),
+      )
+    },
+  ],
+  ['Сейви', 'M4 3H17L21 7V21H4Z M8 3V9H16V3 M8 21V14H17V21', saves],
+  [
+    'Налаштування графіки',
+    'M2 4H22V17H2Z M12 17V21 M7 21H17',
+    () => {
+      panel('Графіка')
+      for (const phone of [true, false])
+        button(
+          article,
+          phone ? 'Топ FPS (Телефон)' : 'Висока якість',
+          () => {
+            fast = phone
+            resize()
+            dialog.close()
+          },
+          fast === phone,
+        )
+    },
+  ],
+]
+for (const [name, path, action] of menu) {
+  const b = button($('menu'), name, action)
+  b.insertAdjacentHTML(
+    'afterbegin',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="' +
+      path +
+      '"/></svg>',
+  )
+}
+for (const color of [
+  '#ec643b',
+  '#ffca46',
+  '#dae2ee',
+  '#449de4',
+  '#42ab92',
+  '#433c50',
+]) {
+  const b = button($('paint'), '', () => {
+    data.paint = color
+    refresh()
+  })
+  b.style.background = color
+  b.dataset.color = color
+  b.ariaLabel = color
+}
+;['Збоку', 'Зверху', 'Знизу'].forEach((t, i) =>
+  button($('angles'), t, () => {
+    angle = i
+    yaw = [1.57, 1.58, 2.48][i]
+    refresh()
+  }),
+)
+function refresh() {
+  const [name, drive, base] = models[data.car]
+  for (const p of vehicle.children) p.visible = false
+  car(data.car).visible = true
+  body.color.set(data.paint)
+  trim.color.copy(body.color)
+  $('model').textContent = name
+  $('stats').textContent =
+    (data.distance / 1000).toFixed(2) +
+    ' км    /    ' +
+    data.score +
+    ' очок    /    ' +
+    weather[data.weather] +
+    '    /    ' +
+    data.money +
+    ' ₴'
+  $('number').textContent =
+    'ГАРАЖ   /   ' + String(data.car + 1).padStart(2, '0') + '  —  10'
+  const cards = [
+    'Привід',
+    drive,
+    'База',
+    base.toFixed(2) + ' м',
+    'Погода',
+    weather[data.weather],
+    'Світло',
+    lights[light],
+    'Салон',
+    '3D • RGB',
+    'Звук',
+    $('player').paused ? 'Вимкнено' : 'MP3 / WAV',
+    'Фізика',
+    data.weather === 1 ? 'Ковзання' : 'Зимова',
+    'Керування',
+    matchMedia('(pointer:coarse)').matches ? 'Мультитач' : 'WASD / стрілки',
+  ]
+  $('specs').replaceChildren()
+  for (let j = 0; j < cards.length; j += 2) {
+    const el = document.createElement('div'),
+      label = document.createElement('label')
+    label.textContent = cards[j]
+    el.append(label, cards[j + 1])
+    $('specs').append(el)
+  }
+  for (const b of $('paint').children)
+    b.classList.toggle('on', b.dataset.color === data.paint)
+  for (const b of $('angles').children)
+    b.classList.toggle(
+      'on',
+      b === $('angles').children[angle] &&
+        Math.abs(yaw - [1.57, 1.58, 2.48][angle]) < 0.01,
+    )
+  resize()
+  persist()
+}
+$('prev').onclick = () => {
+  data.car = (data.car + 9) % 10
+  refresh()
+}
+$('next').onclick = () => {
+  data.car = (data.car + 1) % 10
+  refresh()
+}
+$('stage').onpointerdown = (e) => $('stage').setPointerCapture(e.pointerId)
+$('stage').onpointermove = (e) => {
+  if ($('stage').hasPointerCapture(e.pointerId)) {
+    yaw += e.movementX * 0.012
+    resize()
+  }
+}
+function resize() {
+  const w = innerWidth,
+    h = innerHeight
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+  renderer.setSize(window.innerWidth, window.innerHeight)
+  const halfWidth = (0.98 * Math.tan((65 * PI) / 360) * w) / h
+  for (let i = 0; i < 2; i++)
+    pillars[i].position.x = (i ? 1 : -1) * halfWidth * 0.94 + 0.066
+  camera.aspect = w / h
+  camera.clearViewOffset()
+  camera.fov = driving ? 65 : 36
+  if (!driving) {
+    const r = $('stage').getBoundingClientRect(),
+      elevation = [0.24, 1.49, 0.048][angle]
+    const range =
+      Math.max((h / Math.max(100, r.height)) * 4.35, (h / r.width) * 9.2) *
+      (data?.car === 7 ? 1.36 : 1)
+    camera.position.set(
+      Math.sin(yaw) * range * Math.cos(elevation),
+      0.72 + range * Math.sin(elevation),
+      Math.cos(yaw) * range * Math.cos(elevation),
+    )
+    camera.lookAt(0, 0.72, 0)
+    camera.setViewOffset(
+      w,
+      h,
+      w / 2 - r.x - r.width / 2,
+      h / 2 - r.y - r.height / 2,
+      w,
+      h,
+    )
+  }
+  camera.updateProjectionMatrix()
+  if (!driving) renderer.render(scene, camera)
+}
+window.onresize = resize
+function changeScene(run) {
+  driving = run
+  if (!run) {
+    soundUpdate(false)
+    window.speechSynthesis?.cancel()
+  }
+  $('garage').hidden = run
+  $('drive').hidden = !run
+  studio.visible = !run
+  world.visible = run
+  rig.visible = run
+  scene.background = run ? night : null
+  scene.fog = run ? fog : null
+  fill.intensity = run ? 0.08 : 0.65
+  sky.intensity = run ? 0.19 : 1
+  sun.intensity = run ? 0.12 : 1
+  resetInput()
+  interior.visible = hood.visible = false
+  vehicle.visible = true
+  rearGlow.visible = false
+  vehicle.position.set(0, 0, 0)
+  vehicle.rotation.set(0, 0, 0)
+  for (const m of front) m.rotation.y = 0
+  resize()
+}
+function start(m, resume = false) {
+  dialog.close()
+  setupSound()
+  if (!resume || distance >= finish || !scheduledAlert) {
+    wet.clearRect(0, 0, pane.width, pane.height)
+    for (let i = 0; i < 54; i++) glassUpdate(0, data.weather, false)
+    activeIncident = -1
+    rpm = 850
+    distance = elapsed = speed = slide = steer = 0
+    lane = 2
+    resetTrip()
+    lastHit = -10
+  }
+  mode = m
+  view = 2
+  ticks = frames = frameTime = 0
+  changeScene(true)
+  say('Їдемо до Києва. Обережно, слизько!')
+  hud()
+}
+$('home').onclick = () => {
+  changeScene(false)
+  refresh()
+}
+$('cam').onclick = () => (view = (view + 1) % 3)
+$('wipe').onclick = () => {
+  wiping = !wiping
+  $('wipe').classList.toggle('on', wiping)
+}
+$('lamp').onclick = () => {
+  light = (light + 1) % 3
+  hud()
+}
+$('bridge').onclick = () =>
+  panel(
+    'Міст на Правий берег',
+    opened
+      ? 'Проїзд відкрито'
+      : 'Проїзд закритий • чекайте на відбій у Telegram',
+  )
+$('career').onclick = () =>
+  panel(
+    'Кар’єра',
+    data.money +
+      ' ₴ • ' +
+      data.score +
+      ' очок\n' +
+      (mode
+        ? 'Фінішуйте на Правому березі для винагороди.'
+        : 'Вільна їзда. Режим кар’єри доступний у гаражі.'),
+  )
+$('story').onclick = moments
+$('saves').onclick = saves
+$('talk').onclick = () => {
+  data.passenger = !data.passenger
+  if (!data.passenger) window.speechSynthesis?.cancel()
+  $('sub').textContent = ''
+  hud()
+  persist()
+}
+$('phone').onclick = phone
+$('music').onclick = () => {
+  panel('Музика')
+  button(article, 'Вибрати MP3 або WAV', () => $('track').click())
+  const p = $('player')
+  if (p.src)
+    button(article, p.paused ? 'Продовжити' : 'Пауза', () => {
+      if (p.paused) p.play()
+      else p.pause()
+      dialog.close()
+    })
+}
+$('track').onchange = async (e) => {
+  const file = e.target.files[0],
+    p = $('player')
+  if (!file) return
+  e.target.value = ''
+  if (p.src) URL.revokeObjectURL(p.src)
+  p.src = URL.createObjectURL(file)
+  try {
+    await p.play()
+    dialog.close()
+  } catch {
+    article.textContent = 'Не вдалося відтворити файл'
+  }
+}
+window.onkeydown = (e) => {
+  if (driving && e.code === 'Space' && !dialog.open) e.preventDefault()
+  if (e.repeat) return
+  if (dialog.open) {
+    if (e.code === 'KeyP' && dialog.dataset.app) dialog.close()
+    return
+  }
+  keyboard.add(e.code)
+  keys.add(e.code)
+
+  if (e.code === 'F2') {
+    e.preventDefault()
+    photo()
+  }
+  if (e.code === 'KeyP' && driving) phone()
+  if (!driving) return
+  if (e.code === 'KeyC') $('cam').click()
+  if (e.code === 'Escape') $('home').click()
+}
+const fingers = new Map(),
+  keyboard = new Set()
+const controls = document.querySelectorAll('[data-key]')
+document.documentElement.classList.toggle(
+  'touchscreen',
+  navigator.maxTouchPoints > 0 || !!window.Capacitor?.isNativePlatform(),
+)
+function resetInput() {
+  fingers.clear()
+  keyboard.clear()
+  keys.clear()
+  for (const b of controls) b.classList.remove('pressed')
+}
+window.onkeyup = (e) => {
+  keyboard.delete(e.code)
+  for (const key of fingers.values()) if (key === e.code) return
+  keys.delete(e.code)
+}
+window.onblur = resetInput
+for (const button of controls) {
+  const key = button.dataset.key
+  button.onpointerdown = (e) => {
+    e.preventDefault()
+    button.setPointerCapture(e.pointerId)
+    fingers.set(e.pointerId, key)
+    button.classList.add('pressed')
+    keys.add(key)
+  }
+  button.onpointerup =
+    button.onpointercancel =
+    button.onlostpointercapture =
+      (e) => {
+        e.preventDefault()
+        fingers.delete(e.pointerId)
+        for (const held of fingers.values()) if (held === key) return
+        button.classList.remove('pressed')
+        if (!keyboard.has(key)) keys.delete(key)
+      }
+  button.oncontextmenu = (e) => e.preventDefault()
+}
+document.onvisibilitychange = () => {
+  if (document.hidden && data) {
+    resetInput()
+    persist()
+    soundUpdate(false)
+    audioContext?.suspend()
+  } else if (driving) audioContext?.resume()
+}
+const speedLabels = Array.from({ length: 209 }, (_, i) => i + ' км/год')
+let shownSpeed = -1
+function hud() {
+  $('trip').textContent =
+    ((finish - distance) / 1000).toFixed(2) +
+    ' км   •   ' +
+    Math.floor(elapsed) +
+    ' с'
+  $('nav').textContent =
+    activeIncident < 0
+      ? navigation(distance, data.weather)
+      : incidents[activeIncident]
+  $('surface').textContent =
+    (reverse ? 'R • ' : '') +
+    surfaces[surface] +
+    (keys.has('Space') ? ' • Ручник' : '') +
+    (mode
+      ? alert
+        ? ' • Штраф на паузі'
+        : ' • ' +
+          Math.max(0, Math.ceil(190 - penaltyClock)) +
+          ' с • −' +
+          fee() +
+          ' ₴'
+      : '')
+  $('bridge').textContent = opened ? 'Міст' : 'Міст ×'
+  $('bridge').classList.toggle('closed', !opened)
+  $('speed').textContent = speedLabels[Math.round(speed)]
+  $('talk').textContent = 'Пасажирка ' + (data.passenger ? '✓' : '×')
+  $('lamp').textContent = 'Фари · ' + lights[light]
+}
+let frames = 0,
+  frameTime = 0,
+  last = 0,
+  ticks = 0,
+  dirtyTime = 0
+let chaseAngle = 0,
+  chaseOffset = 0,
+  chasePitch = 0,
+  previousView = -1
+function aimCamera(dt, a, x, z) {
+  const cut = previousView !== view || ticks === 1
+  previousView = view
+  const chase = view === 2
+  const follow = cut ? 1 : 1 - Math.exp(-dt * 6)
+  const baseAngle = a - yawRate * 0.24
+  chaseAngle +=
+    Math.atan2(
+      Math.sin(baseAngle - chaseAngle),
+      Math.cos(baseAngle - chaseAngle),
+    ) * follow
+  chaseOffset +=
+    (Math.max(-0.85, Math.min(0.85, slide * 0.12 + steer * 0.49)) -
+      chaseOffset) *
+    follow
+  const rough = surface === 3 ? 0.038 : surface === 2 ? 0.018 : 0.008
+  const bumps =
+    rough * (Math.sin(distance * 1.4) + Math.sin(distance * 0.61) * 0.65)
+  const len = models[data.car][3],
+    height = models[data.car][4]
+  const radius = chase
+    ? len * 0.53 + 4.12 + speed * 0.006
+    : view === 1
+      ? -0.82
+      : 0
+  const bearing = chase ? chaseAngle : a
+  const shoulder = chase ? chaseOffset : view === 0 ? driverSeat : 0
+  const eye = chase ? height * 0.72 + 1.72 + speed * 0.0015 : 1.43
+  chasePitch += (bumps - chasePitch) * follow
+  camera.position.set(
+    x - radius * Math.sin(bearing) + shoulder * Math.cos(bearing),
+    eye + (chase ? chasePitch : bumps),
+    z + radius * Math.cos(bearing) + shoulder * Math.sin(bearing),
+  )
+  const pitch = chase ? -0.227 - speed * 0.00017 : -0.042 + bumps * 0.28
+  camera.rotation.set(
+    pitch,
+    chase
+      ? -bearing + shoulder * 0.1
+      : -a - yawRate * 0.095 - (view === 0 ? lookRight : 0),
+    chase ? roll * 0.34 : roll,
+    'YXZ',
+  )
+  const targetFov = chase ? 53 + Math.min(7, speed * 0.041) : 65
+  if (Math.abs(camera.fov - targetFov) > 0.04) {
+    camera.fov += (targetFov - camera.fov) * follow
+    camera.updateProjectionMatrix()
+  }
+}
+
+function drive(dt) {
+  elapsed += dt
+  dirtyTime += dt
+  if (!alert) penaltyClock += dt
+  const steps = Math.ceil(dt * 120) || 1
+  let moved = 0
+  for (let i = 0; i < steps && distance < finish; i++)
+    moved += advance(dt / steps)
+  if (shownSpeed !== Math.round(speed)) {
+    shownSpeed = Math.round(speed)
+    $('speed').textContent = speedLabels[shownSpeed]
+  }
+
+  if (distance >= finish) {
+    const reward = mode ? 500 - fee() : 0
+    data.money += reward
+    data.score += Math.round(10000 / Math.max(1, penaltyClock))
+    if (!data.garage.includes(data.car)) data.garage.push(data.car)
+    log('Фініш')
+    $('home').click()
+    panel(
+      'Правий берег • Фініш',
+      Math.floor(elapsed) + ' с' + (mode ? '   +' + reward + ' ₴' : ''),
+    )
+    return
+  }
+  if (subtitle > 0 && (subtitle -= dt) <= 0) $('sub').textContent = ''
+  const roadAngle = heading(distance),
+    a = roadAngle + courseError,
+    sin = Math.sin(a),
+    cos = Math.cos(a)
+  const x = coordinate(routeX, distance) + lane * Math.cos(roadAngle)
+  const z = coordinate(routeZ, distance) + lane * Math.sin(roadAngle)
+  lightOrigin.set(x, z)
+  updateLights(x, z)
+  lightDirection.set(sin, -cos)
+  roadUniforms.lamp.value = light
+  for (let i = 0; i < traffic.length; i++) {
+    const ai = carsOnRoad[i],
+      model = traffic[i]
+    model.visible = ai.d > 0 && ai.d < finish && Math.abs(ai.d - distance) < 260
+    if (model.visible) {
+      onRoad(model, ai.d, ai.lane)
+      if (ai.v < 0) model.rotation.y += PI
+    }
+  }
+  rig.position.set(x, 0, z)
+  rig.rotation.y = -a
+
+  if (previousView !== view || ticks === 1)
+    $('drive').classList.toggle('cockpit', view === 0)
+  vehicle.visible = view === 2
+  interior.visible = view === 0
+  hood.visible = view === 1
+  vehicle.position.copy(rig.position)
+  vehicle.rotation.set(0, -a, roll, 'YXZ')
+  for (let i = 0; i < front.length; i++) front[i].rotation.y = -steerAngle
+  aimCamera(dt, a, x, z)
+  const tires = tireSets[data.car]
+  for (let i = 0; i < tires.length; i++)
+    tires[i].rotation.x -=
+      moved / (data.car === 7 || data.car === 8 ? 0.41 : 0.342)
+  updateExterior(dt, light)
+  if (wiping) phase = (phase + dt * 5) % (PI * 2)
+  else phase = Math.max(0, phase - dt * 8)
+  if (view === 0) {
+    lampPass.value =
+      0.14 +
+      0.56 * Math.exp(-(((distance % 40) - 32) ** 2) / 68) +
+      0.17 * Math.exp(-((distance % 40) ** 2) / 42)
+    crossing.value = Math.max(
+      0,
+      1 -
+        Math.min(
+          Math.abs(carsOnRoad[1].d - distance - 6),
+          Math.abs(carsOnRoad[2].d - distance - 6),
+        ) /
+          23,
+    )
+    interior.rotation.z = roll * 0.65
+    wheel.rotation.z = -steerAngle * 4.4
+    speedNeedle.rotation.z = 2.28 - (speed * 4.56) / 220
+    rpmNeedle.rotation.z = 2.28 - rpm * 0.00057
+    for (let i = 0; i < arms.length; i++) {
+      const arm = arms[i]
+      arm.end
+        .copy(arm.hand.position)
+        .add(arm.wrist)
+        .multiplyScalar(wheel.scale.x)
+        .applyQuaternion(wheel.quaternion)
+        .add(wheel.position)
+      arm.arm.position.lerpVectors(arm.base, arm.end, 0.5)
+      delta.subVectors(arm.end, arm.base)
+      arm.arm.scale.y = delta.length()
+      arm.arm.quaternion.setFromUnitVectors(up, delta.normalize())
+    }
+    const angle = -0.65 - 0.92 * Math.cos(phase)
+    blades[0].rotation.z = blades[1].rotation.z = angle
+    if (ticks % 3 === 0) glassUpdate(angle, data.weather, wiping || phase > 0)
+  }
+  cull(camera)
+  snow.visible = data.weather === 0
+  if (snow.visible) {
+    snow.position.copy(camera.position)
+    for (let j = 0; j < flakes.length; j += 3) {
+      flakes[j + 1] -= dt * 6
+      flakes[j] -= moved * sin
+      flakes[j + 2] += moved * cos
+      if (flakes[j] < -25) flakes[j] += 50
+      if (flakes[j] > 25) flakes[j] -= 50
+      if (flakes[j + 1] < -3) flakes[j + 1] += 28
+      if (flakes[j + 2] > 25) flakes[j + 2] -= 50
+    }
+    snowGeo.attributes.position.needsUpdate = true
+  }
+}
+function frame(now) {
+  const duration = now - last
+  last = now
+  requestAnimationFrame(frame)
+  if (document.hidden || !driving) return
+  const dt = Math.min(0.1, duration / 1000)
+  updateRadar(dt)
+  soundUpdate(!dialog.open)
+  if (dialog.open) return
+  ticks++
+  frames++
+  frameTime += duration
+  drive(dt)
+  renderer.render(scene, camera)
+}
+
+function telemetry() {
+  if (!driving || document.hidden || dialog.open || !frames) return
+  if (dirtyTime >= 10) {
+    dirtyTime = 0
+    persist()
+  }
+  if (frameTime >= 250) {
+    const ms = frameTime / frames
+    $('fps').textContent =
+      (1000 / ms).toFixed(1) + ' FPS · ' + ms.toFixed(1) + 'ms'
+    hud()
+    frameTime = frames = 0
+  }
+}
+async function init() {
+  data = migrate(await disk.load())
+  if (!models[data.car]) data.car = 0
+  changeScene(false)
+  refresh()
+  setInterval(telemetry, 300)
+  requestAnimationFrame(frame)
+}
+init().catch((e) => {
+  $('error').textContent = e.message
+})
+</script>
   </body>
 </html>

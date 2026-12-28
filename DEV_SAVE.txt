@@ -1,8 +1,7 @@
-БРОВАРЧАНИ 1.0 • Етап 2
-www/index.html — одна завершена сторінка. game.js — start, drive, frame, telemetry, hud, persist.
-route.js — turns, stops, heading, surfaceAt, acceleration. scene.js — chunks, cull, patrol, gates, props.
-trip.js — advance, positions, scheduledAlert, alertLeft, gateLift, penaltyClock, messages, phone.
+БРОВАРЧАНИ 1.0 • www/index.html завершено
+engine-source — renderer, camera, rig, interior, cab, wheel, arms, pillars, hood, chunks, gates, patrol.
+physics-source — advance, steerAngle, yawRate, courseError, slide, reverse, scheduledAlert, gateLift, penaltyClock, messages.
+play-source — start, drive, frame, aimCamera, view, keys, hud, persist. C перемикає ззаду (2) → салон зліва (0) → капот (1).
+route.js — turns, stops, heading, surfaceAt, acceleration. Моделі — art/Brovary.blend, www/city.js, www/grip.js.
 sound.js — audioContext, rpm, voice. save.js — migrate, saveVersion 2. Android — native/MainActivity.java.
-Ручне керування — courseError, yawRate, roadWheel, reverse у trip.js. Дорога — ribbon у scene.js. R — задній хід.
-Моделі карти — art/Brovary.blend, генератор art/build.py, дані www/city.js. Розстановка — blockSide і attraction.
-Основна камера — салон зліва (driverSeat −0,37 м), C → ззаду → капот. Без дзеркал. Оптика — www/optics.js, кисті — art/driver.py.
+Після редагування скриптів у сторінці виконайте node sync-csp.js та npm test.
