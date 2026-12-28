@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="uk">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+  />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob: 'self'"
+  />
+  <link rel="icon" href="data:," />
+  <title>Броварчани 1.0</title>
+  <link rel="stylesheet" href="style.css" />
+  <body>
+    <canvas id="view"></canvas>
+    <section id="garage">
+      <header>
+        <b><i>Б</i> БРОВАРЧАНИ <small>1.0</small></b
+        ><span id="stats"></span>
+      </header>
+      <nav id="menu"></nav>
+      <main>
+        <div class="row">
+          <div>
+            <small id="number"></small>
+            <h1 id="model"></h1>
+          </div>
+          <div><button id="prev">←</button> <button id="next">→</button></div>
+        </div>
+        <div id="stage"></div>
+        <footer>
+          <div class="row">
+            <div id="angles"></div>
+            <div id="paint"></div>
+          </div>
+          <div id="specs"></div>
+        </footer>
+      </main>
+    </section>
+    <section id="drive" hidden>
+      <div id="bar">
+        <div>
+          <strong id="fps"></strong
+          ><button id="cam" title="Камера (C)">📷</button
+          ><button id="wipe">Двірники</button><button id="lamp">Фари</button
+          ><button id="bridge">Міст</button>
+        </div>
+        <div>
+          <button id="career">★ Кар'єра</button
+          ><button id="music">♫ Музика</button
+          ><button id="story">Історія</button><button id="saves">Сейви</button
+          ><button id="talk"></button><button id="phone">▣ Смартфон</button>
+        </div>
+        <div><strong id="trip"></strong><span id="nav"></span></div>
+      </div>
+      <button id="home">☰ Гараж</button><output id="speed"></output
+      ><output id="sub"></output>
+      <div id="touch">
+        <button data-key="KeyA">◀</button><button data-key="KeyD">▶</button
+        ><button data-key="KeyS">Гальмо</button
+        ><button data-key="KeyW">Газ</button>
+      </div>
+    </section>
+    <dialog>
+      <form method="dialog"><button>×</button></form>
+      <h2></h2>
+      <article></article>
+    </dialog>
+    <input
+      type="file"
+      id="track"
+      accept=".mp3,.wav,audio/mpeg,audio/wav"
+      hidden
+    />
+    <audio id="player" loop></audio>
+    <div id="error"></div>
+    <script src="three.min.js"></script>
+    <script src="save.js"></script>
+    <script src="scene.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>

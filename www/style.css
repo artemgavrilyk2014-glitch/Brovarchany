@@ -1,0 +1,389 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #0c1118;
+  color: #f3f6fa;
+  font:
+    14px Arial,
+    sans-serif;
+  user-select: none;
+  overflow: hidden;
+  --gold: #ffca52;
+  --line: #ffffff21;
+  --pad: 3.4vw;
+}
+canvas,
+section {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+canvas {
+  background:
+    radial-gradient(
+      ellipse 54% 44% at 61% 43%,
+      #516276,
+      #273340 48%,
+      transparent 86%
+    ),
+    linear-gradient(#111721, #131b24 50%, #090e14);
+}
+button {
+  cursor: pointer;
+  background: #202934;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 11px 15px;
+  touch-action: none;
+}
+button:hover {
+  background: #37434f;
+}
+button.on,
+nav button:first-child,
+#touch button:active {
+  background: var(--gold);
+  color: #15191e;
+  border-color: transparent;
+}
+header,
+.row,
+#bar,
+#touch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+header {
+  height: 10vh;
+  margin: 0 var(--pad);
+  border-bottom: 1px solid var(--line);
+}
+b {
+  font-size: clamp(16px, 1.6vw, 26px);
+  letter-spacing: 1px;
+  font-style: italic;
+}
+i {
+  display: inline-block;
+  color: #101721;
+  background: var(--gold);
+  padding: 4px 10px;
+  border-radius: 5px;
+  transform: skew(-12deg);
+  margin-right: 7px;
+}
+small,
+strong {
+  color: var(--gold);
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+#stats {
+  white-space: pre;
+  color: #d5dfec;
+  font-weight: bold;
+}
+nav,
+main {
+  position: absolute;
+  top: 15%;
+  bottom: 5%;
+  display: flex;
+  flex-direction: column;
+}
+nav {
+  left: var(--pad);
+  width: 23%;
+  gap: 5px;
+  overflow: auto;
+  padding-right: 2vw;
+  border-right: 1px solid var(--line);
+}
+nav button {
+  display: flex;
+  align-items: center;
+  gap: 1vw;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: #becad6;
+  min-height: 6.8vh;
+  font-size: clamp(12px, 1.02vw, 17px);
+}
+nav button:first-child {
+  font-size: 1.35em;
+  margin-bottom: 2vh;
+  min-height: 8vh;
+}
+svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+main {
+  left: 30%;
+  right: var(--pad);
+}
+h1 {
+  font-size: clamp(24px, 3vw, 54px);
+  margin: 5px 0;
+  letter-spacing: -1px;
+}
+#stage {
+  flex: 1;
+  cursor: grab;
+  touch-action: none;
+}
+#prev,
+#next {
+  font-size: 22px;
+}
+#paint {
+  display: flex;
+  gap: 12px;
+}
+#paint button {
+  border-radius: 50%;
+  padding: 0;
+  width: 25px;
+  height: 25px;
+}
+#paint .on {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+#specs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 2.5vh;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  gap: 1px;
+  background: var(--line);
+}
+#specs div {
+  background: #141c26;
+  padding: 1.45vh 1.25vw;
+  font-weight: bold;
+}
+label {
+  display: block;
+  color: #9eafc2;
+  font-size: 0.86em;
+  margin-bottom: 5px;
+  font-weight: 400;
+}
+#angles button {
+  margin-right: 4px;
+}
+#bar {
+  gap: 6px;
+  padding: 10px;
+  background: #07111bd9;
+  font-size: clamp(10px, 0.88vw, 16px);
+}
+#bar div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: center;
+}
+#bar div:last-child {
+  flex-direction: column;
+  align-items: end;
+  text-align: right;
+}
+#bar button {
+  padding: 7px;
+}
+#home,
+#speed,
+#sub,
+#touch,
+#error {
+  position: absolute;
+  background: #081019cc;
+  padding: 12px;
+  border-radius: 10px;
+}
+#home {
+  left: 2%;
+  bottom: 4%;
+}
+#speed {
+  right: 2%;
+  bottom: 4%;
+  font-size: 20px;
+}
+#sub,
+#error {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 6%;
+  font-size: 18px;
+  text-align: center;
+}
+#error {
+  color: salmon;
+}
+#sub:empty,
+#error:empty,
+#touch {
+  display: none;
+}
+dialog {
+  background: #16202b;
+  color: white;
+  border: 1px solid #52606d;
+  border-radius: 16px;
+  padding: 25px;
+  max-width: min(90vw, 600px);
+  min-width: min(350px, 90vw);
+}
+dialog::backdrop {
+  background: #030912ab;
+}
+form {
+  float: right;
+}
+article {
+  line-height: 1.7;
+  white-space: pre-line;
+}
+article button {
+  margin: 4px;
+}
+article img {
+  width: 100%;
+}
+@media (pointer: coarse) {
+  #touch {
+    display: flex;
+    bottom: 0;
+    width: 100%;
+    background: none;
+    gap: 6px;
+  }
+  #touch button {
+    padding: 16px 22px;
+    background: #142030aa;
+  }
+  #touch button:nth-child(3) {
+    margin-left: auto;
+  }
+  #home,
+  #speed {
+    bottom: 78px;
+  }
+  #sub {
+    bottom: 22%;
+  }
+}
+@media (max-height: 600px), (max-width: 850px) {
+  body {
+    font-size: 11px;
+  }
+  button,
+  nav button,
+  #bar button {
+    padding: 5px;
+    font-size: 10px;
+  }
+  nav button {
+    min-height: 30px;
+  }
+  #paint {
+    gap: 7px;
+  }
+  #paint button {
+    width: 16px;
+    height: 16px;
+  }
+  #specs div {
+    padding: 5px;
+  }
+  label {
+    margin-bottom: 2px;
+  }
+  #bar {
+    padding: 3px;
+  }
+  #prev,
+  #next {
+    font-size: 15px;
+  }
+  h1 {
+    font-size: 20px;
+  }
+}
+@media (orientation: portrait) {
+  header {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  nav {
+    top: 11%;
+    width: 94%;
+    height: 10%;
+    flex-flow: row;
+    align-items: center;
+    border: none;
+  }
+  nav button {
+    min-width: 105px;
+  }
+  nav button:first-child {
+    margin: 0;
+  }
+  main {
+    top: 24%;
+    left: 4%;
+  }
+  #specs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  footer .row {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  #bar {
+    flex-wrap: wrap;
+  }
+  #bar div:last-child {
+    align-items: start;
+  }
+  canvas {
+    background: radial-gradient(#364759, #0d141e);
+  }
+}
+#drive.cockpit #speed {
+  bottom: 48%;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%) skew(-6deg);
+  font: bold 2.5vh monospace;
+  color: #92ffea;
+  background: none;
+  text-shadow: 0 0 10px #3cfcde;
+}
+#sub {
+  bottom: 1%;
+  padding: 6px 10px;
+  font-size: clamp(11px, 1.8vh, 18px);
+}
+#drive.cockpit #speed {
+  bottom: 51%;
+}
+@media (pointer: coarse) {
+  #sub {
+    max-width: 42%;
+  }
+}
