@@ -7,7 +7,7 @@
   />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self' 'sha256-CbUc8NDYP6zKUdJGnpjpZkHo1lRNpcYgYVBdu5hcnpo=' 'sha256-wucrlw9A6+y1xk1HHyDEBcMstTzceeIMSQkDPEeKzgk=' 'sha256-zYz7+4pT03x4VIkaUzPWH56UaxB1+eEcGt8jQw4pT4s='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob: 'self'"
+    content="default-src 'self'; script-src 'self' 'sha256-sGU73uQMuGgqxeHDlTFp5W5siwnAn52G6H/hGVftegA=' 'sha256-wucrlw9A6+y1xk1HHyDEBcMstTzceeIMSQkDPEeKzgk=' 'sha256-zYz7+4pT03x4VIkaUzPWH56UaxB1+eEcGt8jQw4pT4s='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob: 'self'"
   />
   <link rel="icon" href="data:," />
   <title>Броварчани 1.0</title>
@@ -21,7 +21,7 @@
   }
   #bar #fps {left:max(60px,env(safe-area-inset-left));top:calc(max(14px,env(safe-area-inset-top)) + 37px)}
   #drive.cockpit #speed {
-    left:38%;bottom:37%;transform:translateX(-50%);right:auto;padding:0;color:#b8f0ff;background:transparent;
+    left:38%;bottom:42%;transform:translateX(-50%);right:auto;padding:0;color:#b8f0ff;background:transparent;
     font:bold 2.85vh monospace;text-shadow:0 0 7px #43beff,0 1px 3px #051a32;
     border:0;pointer-events:none;
   }
@@ -1243,7 +1243,7 @@ const pillars = [-1, 1].map((side) => {
   return pillar
 })
 function gauge(x, r, max, step, caption) {
-  const y = -0.03
+  const y = 0.03
   const face = document.createElement('canvas')
   face.width = face.height = 384
   const c = face.getContext('2d')
@@ -1290,7 +1290,7 @@ function gauge(x, r, max, step, caption) {
 const speedNeedle = gauge(-0.079, 0.073, 220, 20, 'КМ/ГОД')
 const rpmNeedle = gauge(0.079, 0.073, 8, 1, '× 1000')
 
-softBox(cab, graphite, 0, -0.09, -0.648, 0.365, 0.281, 0.067, 0.071)
+softBox(cab, graphite, 0, -0.06, -0.648, 0.365, 0.341, 0.067, 0.071)
 for (let i = 0; i < 7; i++) {
   box(cab, black, 0.22 + i * 0.025, -0.231, -0.538, 0.023, 0.027, 0.014)
   box(
@@ -1332,7 +1332,7 @@ for (let i = 0; i < 9; i++) {
   box(cab, graphite, 0.58 + i * 0.047, -0.131, -0.683, 0.035, 0.005, 0.051)
 }
 batch(cab)
-const wheel = group(cab, 0, -0.073, -0.484)
+const wheel = group(cab, 0, -0.013, -0.484)
 wheel.rotation.x = -0.17
 wheel.scale.setScalar(0.96)
 mesh(wheel, new T.TorusGeometry(0.18, 0.018, 14, 64), leather)
