@@ -17,6 +17,9 @@ with zipfile.ZipFile(out,'w') as apk:
    b=P('icon.png').read_bytes()
   if n in ['AndroidManifest.xml','resources.arsc']:
    b=b.replace(old.encode('utf-16le'),new.encode('utf-16le'))
+  if n=='AndroidManifest.xml':
+   assert b.count(i(0x5017))==1
+   b=b.replace(i(0x5017),i(0x5018))
   if n=='resources.arsc':
    b=b.replace(b'dodomu.xml',b'dodomu.png')
    for name in ['Мокряни 2.5 • Додому','Mokriany 2.5 • Dodomu']:
@@ -31,6 +34,9 @@ with zipfile.ZipFile(out,'w') as apk:
    p=P('Windows')/n[7:]
    p.parent.mkdir(exist_ok=True,parents=True)
    if p.name=='index.html':
+    start=b.index(b"function dG(Q,A){")
+    end=b.index(b"var lI=Q=>",start)
+    b=b[:start]+b'function dG(Q,A){try{sessionStorage.removeItem("mkr.private25.return22")}catch{}window.introShowing21=false;requestAnimationFrame(()=>A())}'+b[end:]
     b=b.replace('<title>Броварчани 2.5</title>'.encode(),'<title>БРОВАРЧАНИ</title>'.encode())
     p.write_bytes(b.replace(b'</head>',b'<link rel="icon" href="icon.ico"></head>'))
    else:p.write_bytes(b)
