@@ -150,3 +150,37 @@ test('stationary steering moves only the wheels and recentres on release', () =>
   )
   assert.equal(s.distance, 240)
 })
+
+test('all three icy turns are passable at the posted 35 km/h', () => {
+  for (const center of [740, 940, 1340]) {
+    const s = simulation()
+    s.distance = center - 55
+    s.data.weather = 1
+    for (let j = 0; j < 1800 && s.distance < center + 52; j++) {
+      s.speed = 35
+      if (s.distance >= center - 44 && s.distance < center + 38)
+        s.keys.add(center === 740 ? 'KeyA' : 'KeyD')
+      else s.keys.clear()
+      s.advance(1 / 120)
+    }
+    assert.ok(s.distance >= center + 52)
+    assert.equal(s.lastHit, -10)
+    assert.ok(Math.abs(vm.runInContext('courseError', s)) < 0.13)
+  }
+})
+
+test('countersteering reverses wheel direction within 120 ms at 55 km/h', () => {
+  const s = simulation()
+  s.distance = 200
+  function press(key, frames) {
+    s.keys.clear()
+    s.keys.add(key)
+    for (let i = 0; i < frames; i++) {
+      s.speed = 55
+      s.advance(1 / 120)
+    }
+    return vm.runInContext('steerAngle', s)
+  }
+  assert.ok(press('KeyA', 24) < -0.03)
+  assert.ok(press('KeyD', 14) > 0.005)
+})
