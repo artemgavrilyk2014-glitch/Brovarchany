@@ -1,4 +1,17 @@
-const { app, BrowserWindow, ipcMain } = require('electron')
+const { app, BrowserWindow, ipcMain, protocol, net } = require('electron')
+const { pathToFileURL } = require('node:url')
+const origin = 'brovarchany://game'
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'brovarchany',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      stream: true,
+    },
+  },
+])
 const fs = require('node:fs'),
   path = require('node:path'),
   migrate = require('./www/save')
@@ -18,8 +31,19 @@ function load() {
   if (error) throw error
   return migrate()
 }
-ipcMain.handle('load', load)
-ipcMain.handle('save', (_, data) => {
+function checkFrame(event) {
+  if (
+    event.senderFrame !== event.sender.mainFrame ||
+    event.senderFrame.url !== origin + '/index.html'
+  )
+    throw Error('Недоступний канал')
+}
+ipcMain.handle('progress:load', (event) => {
+  checkFrame(event)
+  return load()
+})
+ipcMain.handle('progress:save', (event, data) => {
+  checkFrame(event)
   const json = JSON.stringify(migrate(data))
   if (json.length > 1000000) throw Error('Завеликий сейв')
   fs.writeFileSync(file + '.tmp', json, { flush: true })
@@ -36,6 +60,18 @@ ipcMain.handle('save', (_, data) => {
 if (!app.requestSingleInstanceLock()) app.quit()
 else
   app.whenReady().then(() => {
+    const root = path.join(__dirname, 'www')
+    protocol.handle('brovarchany', (request) => {
+      const url = new URL(request.url)
+      const name = decodeURIComponent(url.pathname).slice(1)
+      if (
+        url.host !== 'game' ||
+        !/^[a-zA-Z0-9_/.-]+$/.test(name) ||
+        name.split('/').includes('..')
+      )
+        return new Response('', { status: 404 })
+      return net.fetch(pathToFileURL(path.join(root, name)).href)
+    })
     const win = new BrowserWindow({
       width: 1440,
       height: 900,
@@ -49,6 +85,6 @@ else
     })
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     win.webContents.on('will-navigate', (e) => e.preventDefault())
-    win.loadFile('www/index.html')
+    win.loadURL(origin + '/index.html')
   })
 app.on('window-all-closed', () => app.quit())

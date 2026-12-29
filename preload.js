@@ -1,5 +1,9 @@
 const { contextBridge, ipcRenderer } = require('electron')
-contextBridge.exposeInMainWorld('disk', {
-  load: () => ipcRenderer.invoke('load'),
-  save: (data) => ipcRenderer.invoke('save', data),
-})
+if (process.isMainFrame)
+  contextBridge.exposeInMainWorld(
+    'disk',
+    Object.freeze({
+      load: () => ipcRenderer.invoke('progress:load'),
+      save: (state) => ipcRenderer.invoke('progress:save', state),
+    }),
+  )

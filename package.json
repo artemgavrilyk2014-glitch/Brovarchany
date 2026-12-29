@@ -1,8 +1,8 @@
 {
   "name": "brovarchany",
   "productName": "Brovarchany",
-  "version": "1.0.0",
-  "description": "Зимова поїздка з Броварів до Києва",
+  "version": "1.1.0",
+  "description": "Броварчани • Зимовий 3D-автосимулятор",
   "author": "Brovarchany",
   "main": "main.js",
   "scripts": {
@@ -10,7 +10,9 @@
     "windows": "electron-builder --win portable nsis --x64",
     "android": "cap add android && node install-android.js && cap sync android",
     "test": "node --test tests/*.test.js",
-    "assets": "node assets.js"
+    "assets": "node assets.js",
+    "check": "node --check main.js && node --check preload.js && npm test",
+    "prestart": "npm run assets"
   },
   "dependencies": {
     "@capacitor/core": "7.4.3",

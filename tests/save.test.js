@@ -21,3 +21,13 @@ test('import rejects invalid models, colors and balances', () => {
   ])
     assert.throws(() => migrate(item))
 })
+test('v2 saves default to night and preserve the selected time and record', () => {
+  const s = migrate({ money: 450, garage: [0, 7], saveVersion: 2 })
+  assert.equal(s.daylight, 4)
+  assert.deepEqual(migrate({ ...s, daylight: 0, record: 130 }), {
+    ...s,
+    daylight: 0,
+    record: 130,
+  })
+  assert.throws(() => migrate({ ...s, daylight: 6 }))
+})

@@ -184,3 +184,34 @@ test('countersteering reverses wheel direction within 120 ms at 55 km/h', () => 
   assert.ok(press('KeyA', 24) < -0.03)
   assert.ok(press('KeyD', 14) > 0.005)
 })
+test('clean overtake requires complete clearance, scores once and excludes oncoming traffic', () => {
+  for (const v of [10, -10]) {
+    const s = simulation()
+    s.distance = 100
+    s.lane = -1
+    s.speed = 100
+    vm.runInContext(
+      'carsOnRoad.splice(0,carsOnRoad.length,{d:108,lane:2.95,v:' + v + '})',
+      s,
+    )
+    for (let i = 0; i < 200; i++) s.advance(1 / 120)
+    assert.equal(vm.runInContext('passes', s), v > 0 ? 1 : 0)
+    assert.equal(vm.runInContext('crashed', s), false)
+  }
+})
+test('traffic contact ends a run without rewarding an overtake', () => {
+  const s = simulation()
+  s.distance = 121.39
+  s.speed = 90
+  s.advance(1 / 120)
+  assert.equal(vm.runInContext('crashed', s), true)
+  assert.equal(vm.runInContext('passes', s), 0)
+})
+test('bridge auto-stop does not trigger a crash', () => {
+  const s = simulation()
+  s.distance = 4773.95
+  s.opened = false
+  s.advance(1 / 120)
+  assert.equal(s.speed, 0)
+  assert.equal(vm.runInContext('crashed', s), false)
+})

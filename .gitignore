@@ -3,3 +3,5 @@ www/three.min.js
 android/
 dist/
 *.keystore
+www/GLTFLoader.js
+www/assets/

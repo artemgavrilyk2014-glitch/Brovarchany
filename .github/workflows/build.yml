@@ -19,8 +19,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
-      - run: npm run assets
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download and verify Three.js, GLB vehicles, surfaces and audio
+        run: npm run assets -- --refresh
+      - run: npm run check
       - if: runner.os == 'Windows'
         run: npm run windows -- --publish never
       - if: runner.os == 'Linux'
@@ -58,7 +62,7 @@ jobs:
             -Pandroid.injected.signing.key.password=android
       - uses: actions/upload-artifact@v4
         with:
-          name: Brovarchany-${{ runner.os }}
+          name: Brovarchany-${{ runner.os == 'Linux' && 'Android' || 'Windows' }}
           if-no-files-found: error
           path: |
             android/app/build/outputs/apk/debug/*.apk
