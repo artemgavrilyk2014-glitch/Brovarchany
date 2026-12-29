@@ -1,8 +1,0 @@
-БРОВАРЧАНИ 1.1 • www/index.html завершено
-engine-source — renderer, camera, rig, interior, cab, wheel, arms, pillars, gps, projector, trafficLoader, trails, chunks, gates, patrol.
-physics-source — advance, dragSteer, steerAngle, yawRate, courseError, slide, reverse, scheduledAlert, gateLift, penaltyClock, messages, passes, maxSpeed, crashed.
-play-source — start, drive, frame, aimCamera, view, keys, wheelPointer, releaseWheel, hud, persist. C перемикає салон зліва (0) ↔ ззаду (2).
-route.js — turns, stops, heading, surfaceAt, acceleration. Моделі — art/Brovary.blend, www/city.js, www/grip.js.
-sound.js — samples, audioContext, rpm, voice. save.js — migrate, saveVersion 2. Android — native/MainActivity.java.
-Після редагування скриптів у сторінці виконайте node sync-csp.js та npm test.
-Ресурси — assets.json, assets.js, www/credits.txt. Час доби — data.daylight. Рекорд — data.record.

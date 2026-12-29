@@ -1,8 +1,0 @@
-{
-  "appId": "com.brovarchany.game",
-  "appName": "Brovarchany",
-  "webDir": "www",
-  "backgroundColor": "#070b14",
-  "server": { "hostname": "localhost", "androidScheme": "https" },
-  "android": { "allowMixedContent": false }
-}
