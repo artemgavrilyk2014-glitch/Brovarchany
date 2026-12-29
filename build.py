@@ -39,13 +39,31 @@ def patch_game(data):
  return s.encode()
 
 def patch_links(b):
- # The Android wrapper checks external links against sorted DEX string constants.
- for oldlink,newlink in [(b'https://t.me/antypkostreams',b'https://t.me/artem_revazz'),(b'https://t.me/distonestreams',b'https://t.me/revazzstreams'),(b'https://www.tiktok.com/@antypkostreams',b'https://www.tiktok.com/@molwezzo_game')]:
-  oldfield=bytes([len(oldlink)])+oldlink+b'\0'
-  newfield=bytes([len(newlink)])+newlink+b'\0'
-  assert len(newfield)<=len(oldfield) and b.count(oldfield)==1
-  b=b.replace(oldfield,newfield.ljust(len(oldfield),b'\0'))
- return b
+ # Repack every string contiguously. Keep all subsequent DEX sections in place.
+ links={b'https://t.me/antypkostreams':b'https://t.me/artem_revazz',
+        b'https://t.me/distonestreams':b'https://t.me/revazzstreams',
+        b'https://www.tiktok.com/@antypkostreams':b'https://www.tiktok.com/@molwezzo_game'}
+ count,ids=struct.unpack_from('<II',b,56)
+ offsets=struct.unpack_from('<%dI'%count,b,ids)
+ records=[b[o:b.index(b'\0',o)+1] for o in offsets]
+ assert all(offsets[k]+len(records[k])==offsets[k+1] for k in range(count-1))
+ for old_url,url in links.items():
+  records[records.index(bytes([len(old_url)])+old_url+b'\0')]=bytes([len(url)])+url+b'\0'
+ end=offsets[-1]+len(records[-1])
+ pad=end-offsets[0]-sum(map(len,records))
+ # Absorb the size difference as trailing whitespace in the existing JS bridge.
+ raw=records[3]
+ assert raw[2:].startswith(b'(()=>') and 0<=pad<64
+ size=(raw[0]&127)+(raw[1]<<7)+pad
+ records[3]=bytes([(size&127)|128,size>>7])+raw[2:-1]+b' '*pad+b'\0'
+ out=bytearray(b)
+ pos=offsets[0]
+ for j,record in enumerate(records):
+  struct.pack_into('<I',out,ids+j*4,pos)
+  out[pos:pos+len(record)]=record
+  pos+=len(record)
+ assert pos==end and len(out)==len(b)
+ return bytes(out)
 
 P=pathlib.Path
 src=b''.join(p.read_bytes() for p in sorted(P('source').glob('game.zip.*')))
@@ -67,7 +85,7 @@ with zipfile.ZipFile(out,'w') as apk:
    b=b.replace(old.encode('utf-16le'),new.encode('utf-16le'))
   if n=='AndroidManifest.xml':
    assert b.count(i(0x5017))==1
-   b=b.replace(i(0x5017),i(0x5019))
+   b=b.replace(i(0x5017),i(0x501a))
   if n=='resources.arsc':
    b=b.replace(b'dodomu.xml',b'dodomu.png')
    for name in ['Мокряни 2.5 • Додому','Mokriany 2.5 • Dodomu']:

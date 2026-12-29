@@ -17,13 +17,21 @@ jobs:
         with:
           name: Brovarchany-Android
           path: Brovarchany.apk
-      - name: Compile Windows launcher
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y mono-mcs libmono-system-windows-forms4.0-cil
-          mcs -target:winexe -r:System.Windows.Forms -win32icon:icon.ico -out:Windows/Brovarchany.exe Launcher.cs
-          file Windows/Brovarchany.exe
-      - uses: actions/upload-artifact@v4
+      - name: Enable emulator acceleration
+        run: sudo chmod 666 /dev/kvm
+      - name: Test installed app on Android 35
+        uses: reactivecircus/android-emulator-runner@v2
         with:
-          name: Brovarchany-Windows
-          path: Windows/
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          script: |
+            adb install -r Brovarchany.apk
+            adb shell am start -W -n ua.revazz.brovarchany.drive/.DriveActivity
+            sleep 14
+            adb logcat -d -b crash | tail -80
+            adb shell dumpsys activity activities | grep 'ResumedActivity\|topResumedActivity' | head
+            adb shell pidof ua.revazz.brovarchany.drive
+            adb shell uiautomator dump /sdcard/ui.xml && adb shell cat /sdcard/ui.xml | cut -c1-400
+            adb shell pidof ua.revazz.brovarchany.drive
