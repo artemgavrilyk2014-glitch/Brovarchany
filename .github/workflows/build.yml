@@ -25,7 +25,9 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
-          profile: pixel_6
+          profile: pixel_4
+          ram-size: 3072M
+          heap-size: 512M
           script: |
             adb install -r Brovarchany.apk
             adb shell am start -W -n ua.revazz.brovarchany.drive/.DriveActivity
@@ -33,8 +35,15 @@ jobs:
             adb logcat -d -b crash | tail -80
             adb shell dumpsys activity activities | grep 'ResumedActivity\|topResumedActivity' | head
             adb shell pidof ua.revazz.brovarchany.drive
-            adb shell uiautomator dump /sdcard/ui.xml && adb shell cat /sdcard/ui.xml | cut -c1-400
+            adb exec-out screencap -p > startup.png
+            sleep 10
+            adb shell dumpsys activity activities | grep -E 'ResumedActivity.*ua.revazz.brovarchany.drive' 
             adb shell pidof ua.revazz.brovarchany.drive
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-startup
+          path: startup.png
   windows:
     runs-on: windows-latest
     steps:
