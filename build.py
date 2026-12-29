@@ -109,6 +109,7 @@ with zipfile.ZipFile(out,'w') as apk:
     p.write_bytes(b.replace(b'</head>',b'<link rel="icon" href="icon.ico"></head>'))
    else:p.write_bytes(b)
   info=zipfile.ZipInfo(n)
+  info.create_system=3
   pad=(-(out.tell()+30+len(n)))%4
   if pad:info.extra=struct.pack('<HH',0xcafe,pad)+bytes(pad)
   apk.writestr(info,b)

@@ -35,3 +35,32 @@ jobs:
             adb shell pidof ua.revazz.brovarchany.drive
             adb shell uiautomator dump /sdcard/ui.xml && adb shell cat /sdcard/ui.xml | cut -c1-400
             adb shell pidof ua.revazz.brovarchany.drive
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python build.py
+      - name: Compile Windows game
+        shell: pwsh
+        run: |
+          nuget install Microsoft.Web.WebView2 -Version 1.0.2903.40 -OutputDirectory deps -ExcludeVersion -NonInteractive
+          $sdk = "deps/Microsoft.Web.WebView2"
+          mkdir Release
+          Copy-Item "$sdk/lib/net462/Microsoft.Web.WebView2.Core.dll","$sdk/lib/net462/Microsoft.Web.WebView2.WinForms.dll","$sdk/runtimes/win-x64/native/WebView2Loader.dll" Release
+          Copy-Item Windows/Notices Release -Recurse
+          Copy-Item "$sdk/LICENSE*" Release/Notices
+          (Get-Content Windows/index.html -Raw -Encoding UTF8).Replace("windowMode:0,virtualWheel","windowMode:2,virtualWheel").Replace('</head>','<style>#sysbar{display:none!important}</style></head>') | Set-Content game.html -Encoding utf8NoBOM
+          & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /win32icon:icon.ico /resource:game.html,GameHtml /resource:icon.ico,GameIcon /reference:Release/Microsoft.Web.WebView2.Core.dll /reference:Release/Microsoft.Web.WebView2.WinForms.dll /out:Release/Brovarchany.exe Launcher.cs
+          if ($LASTEXITCODE) {exit 1}
+      - name: Test game menu and fullscreen on Windows
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .\Release\Brovarchany.exe -ArgumentList "--test" -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); throw "Game did not start" }
+          if (Test-Path test-error.txt) {Get-Content test-error.txt}
+          if ($p.ExitCode -ne 0 -or !(Test-Path test-ok.txt)) {throw "Startup failed"}
+          Get-Content test-ok.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Brovarchany-Windows
+          path: Release/
