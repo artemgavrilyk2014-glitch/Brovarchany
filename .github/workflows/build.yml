@@ -51,7 +51,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python build.py
+      - run: python build.py --desktop
       - name: Compile Windows game
         shell: pwsh
         run: |

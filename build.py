@@ -7,13 +7,18 @@ with tempfile.TemporaryDirectory() as temp:
  page.write_bytes(old.read("assets/index.html"))
  delta=gzip.decompress(b"".join(f.read_bytes() for f in sorted(P(".").glob("game26.gz.*"))))
  sp.run(["git","init","-q"],cwd=temp,check=True)
- sp.run(["git","apply","--binary","-"],input=delta,cwd=temp,check=True)
+ (P(temp)/".gitattributes").write_text("game.html -text\n")
+ sp.run(["git","-c","core.autocrlf=false","apply","--binary","-"],input=delta,cwd=temp,check=True)
  s=page.read_bytes().decode()
+assert hashlib.sha256(s.encode()).hexdigest()=="ca335d507186a5a534eb00224dd2194df1663e29325d337f263472bc42f4af81"
 P("Windows/index.html").write_bytes(s.encode())
 cred=P("credits26.txt").read_bytes().decode()
 P("Windows/Notices/ATTRIBUTION.txt").write_bytes(cred.encode())
 def clean(t):return t.replace("Мокряни","Броварчани").replace("ANTYPKO","Revazz")
 P("Windows/Notices/Engine22.txt").write_bytes(clean(old.read("assets/Notices/Engine22.txt").decode()).encode())
+if __import__("sys").argv[1:]==["--desktop"]:
+ print("Verified 2.6 desktop game data")
+ raise SystemExit(0)
 def u(x):return struct.pack('<I',x)
 for mode,folder,param,app in [('Lite','v26','android-lite','drive'),('Normal','normal','android','stand')]:
  p=P('.')
