@@ -20,14 +20,19 @@ if __import__("sys").argv[1:]==["--desktop"]:
  print("Verified 2.6 desktop game data")
  raise SystemExit(0)
 def u(x):return struct.pack('<I',x)
+original=s
 for mode,folder,param,app in [('Lite','v26','android-lite','drive'),('Normal','normal','android','stand')]:
+ s=original
  p=P('.')
+ if mode=='Lite':
+  from phone import optimize
+  s=optimize(s)
  game=s.replace('p.get("mk26")||""','p.get("mk26")||"'+param+'"').replace('Броварчани 2.6','Броварчани 2.6 '+mode).replace('Brovarchany 2.6','Brovarchany 2.6 '+mode)
  with zipfile.ZipFile(p/'unsigned.apk','w') as z:
   for name in old.namelist():
    b=old.read(name)
    if name=='AndroidManifest.xml':
-    b=b.replace(u(0x501a),u(0x5202)).replace('2.5.0'.encode('utf-16le'),'2.6.0'.encode('utf-16le'))
+    b=b.replace(u(0x501a),u(0x5203 if mode=='Lite' else 0x5202)).replace('2.5.0'.encode('utf-16le'),('2.6.1' if mode=='Lite' else '2.6.0').encode('utf-16le'))
    if name in ['AndroidManifest.xml','resources.arsc']:
     b=b.replace('ua.revazz.brovarchany.drive'.encode('utf-16le'),('ua.revazz.brovarchany.'+app).encode('utf-16le'))
    if name=='resources.arsc':
@@ -48,5 +53,5 @@ for mode,folder,param,app in [('Lite','v26','android-lite','drive'),('Normal','n
    z.writestr(info,b)
  b=(p/'unsigned.apk').read_bytes();o=int.from_bytes(b[-6:-2],'little');block=P(mode.lower()+'.sig').read_bytes()
  apk=b[:o]+block+b[o:-6]+u(o+len(block))+b[-2:]
- assert hashlib.sha256(apk).hexdigest()=={'Lite': 'a7d7ab664da025917f12dc6f77212d3e6ba071871cea47a3384cadf9258c1c02', 'Normal': '725457f81d564ef63855d596625513ebf071561b89c8be248866ab25a45a85ee'}[mode]
+ assert hashlib.sha256(apk).hexdigest()=={'Lite': 'be0fc908242fc1e22a125f5221076d3e71a6c9b5aba5662c22440680e2ba29c0', 'Normal': '725457f81d564ef63855d596625513ebf071561b89c8be248866ab25a45a85ee'}[mode]
  P('Brovarchany-2.6-'+mode+'.apk').write_bytes(apk)
