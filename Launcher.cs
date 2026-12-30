@@ -8,7 +8,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 [assembly:System.Reflection.AssemblyTitle("БРОВАРЧАНИ")]
 [assembly:System.Reflection.AssemblyProduct("БРОВАРЧАНИ")]
-[assembly:System.Reflection.AssemblyVersion("2.5.3.0")]
+[assembly:System.Reflection.AssemblyVersion("2.6.0.0")]
 sealed class Game : Form {
  const string Home="https://game.brovarchany.invalid/index.html";
  readonly WebView2 view=new WebView2();

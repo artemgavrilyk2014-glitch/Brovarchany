@@ -11,12 +11,13 @@ jobs:
       - name: Verify Android package
         run: |
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$tools/apksigner" verify --verbose Brovarchany.apk
-          "$tools/aapt" dump badging Brovarchany.apk | grep 'application-label:'
+          "$tools/apksigner" verify --verbose Brovarchany-2.6-Normal.apk
+          "$tools/apksigner" verify --verbose Brovarchany-2.6-Lite.apk
+          "$tools/aapt" dump badging Brovarchany-2.6-Lite.apk | grep 'application-label:'
       - uses: actions/upload-artifact@v4
         with:
           name: Brovarchany-Android
-          path: Brovarchany.apk
+          path: Brovarchany-2.6-*.apk
       - name: Enable emulator acceleration
         run: sudo chmod 666 /dev/kvm
       - name: Test installed app on Android 35
@@ -25,11 +26,13 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
+          emulator-boot-timeout: 240
           profile: pixel_4
           ram-size: 3072M
           heap-size: 512M
           script: |
-            adb install -r Brovarchany.apk
+            adb install -r Brovarchany-2.6-Normal.apk
+            adb install -r Brovarchany-2.6-Lite.apk
             adb shell am start -W -n ua.revazz.brovarchany.drive/.DriveActivity
             sleep 14
             adb logcat -d -b crash | tail -80

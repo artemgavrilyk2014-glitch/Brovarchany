@@ -1,0 +1,140 @@
+БРОВАРЧАНИ 2.6 • Revazz • https://t.me/revazzstreams
+TikTok @molwezzo_game • Моди @artem_revazz
+Автор • Revazz
+
+/* Revazz • Броварчани 2.6 • 2026 • MK26 / Броварський спуск • RELEASE
+Three.js r174
+The MIT License
+
+Copyright © 2010-2025 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+Earcut
+ISC License
+
+Copyright (c) 2016, Mapbox
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+
+Revazz  •  Броварчани 2.6  /  Brovarchany 2.6   •   2.6 Preview
+Revazz   •   2026
+Developed with AI assistance from OpenAI.
+Розроблено за допомогою ШІ від OpenAI.  https://t.me/revazzstreams
+
+Траса вигадана. Карти слугують ілюстраціями, непридатними для навігації.
+The route is fictional. The maps are illustrations, unsuitable for navigation.
+The game is independent. No endorsement by any provider is implied.
+
+Release 2.0.0 retains the approved P7.2 dynamics, graphics and sound. The input layer supports remapping through the Gamepad API. Independent 1.0 lineage through P3, P4, P5c, P6.2, P7 and P7.1.
+Original passenger surfaces generated in Blender 4.3.2 with project scripts.
+The Blender application is not bundled. No downloaded human mesh or face texture.
+Original steering and finger rig, wheel forces and suspension integration.
+Source engine, road and wind systems from 1.0, remixed with a new spatial bus and crossover.
+OpenAI Sound generated the turbo, release, relay and Ukrainian dialogue for two original fictional adult voices.
+Player radio files remain local. Original 2.1 vehicles, marks, stations, scenery,
+cockpit and weather modules are developed for Revazz with AI assistance.
+Design references and manufacturer manuals consulted for proportions and operation.
+No reference photos, scan images or external vehicle assets are distributed.
+Added OpenAI Sound recordings: vehicle sounds, wiper, horn, mirror,
+fictional passenger and desktop garage guide. No human voice cloning.
+For modding materials and permission please contact the author at
+https://t.me/artem_revazz. No resale or change to game title or authorship.
+Third-party components remain subject to their own licenses.
+P6 adds original passenger styling, props, terrain, drivetrain, glass and station interaction.
+P7.2 adjusts steering, grip and vehicle dynamics. The village uses the P7.1 drift vehicle. No audio additions.
+P7.1 adds steering response, hand motion, EQ interface and new dialogue via OpenAI Sound.
+P7 adds procedural vehicle bodies, traffic, driving modes, suspension-aware road surfaces and optics.
+
+Rendering and geometry
+Three.js r174 including bundled geometry helpers. MIT, © 2010–2025 three.js authors.
+Earcut, ISC, © 2016 Mapbox. Build tool esbuild 0.25.4, MIT.
+See LICENSE-three.txt, LICENSE-earcut.txt and LICENSE-esbuild.txt.
+The game uses installed fonts. The radio plays only audio files chosen by the player. No music is bundled. Player-selected local files are not distributed.
+«Дорога додому» / The Road Home (87.5 s). Original game footage, original narration and score created with OpenAI Sound.
+
+Карта села   /   Village map
+© OpenStreetMap contributors   https://www.openstreetmap.org/copyright
+Open Database License 1.0   https://opendatacommons.org/licenses/odbl/1-0/
+Усі дані карти села, що постачаються з грою, доступні у файлі
+Mokriany-OSM.json і в розділі «Про гру». Дані надаються за ODbL 1.0.
+The complete derived village geometry is available in Mokriany-OSM.json
+and in About under Map · Open data. Reuse of these data is under ODbL 1.0.
+Features were selected, grouped, projected and rounded to local SVG coordinates.
+Source bounds in WGS84
+https://api.openstreetmap.org/api/0.6/map?bbox=23.261,49.406,23.303,49.432
+
+Карта району   /   District map
+district.svg is a stylized, cropped, simplified and reprojected vector illustration.
+Boundary and settlements, Ukraine — Subnational Administrative Boundaries
+(COD-AB), State Scientific Production Enterprise “Kartographia” via OCHA Ukraine.
+https://data.humdata.org/dataset/cod-ab-ukr
+CC BY 3.0 IGO   https://creativecommons.org/licenses/by/3.0/igo/
+Roads, places, waterways   © OpenStreetMap contributors, ODbL 1.0 as above.
+OpenFreeMap   https://openfreemap.org/   © OpenMapTiles   https://openmaptiles.org/
+OpenMapTiles schema CC BY 4.0   https://creativecommons.org/licenses/by/4.0/
+Terrain adapted from Mapzen Terrain Tiles, Skadi N49E023, NASA/NGA SRTM.
+Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.
+Europe terrain data produced using Copernicus data and information funded by the
+European Union – EU-DEM layers.
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+Each third-party component retains its respective license. This list does not
+grant a general license for the game or for the player's own recordings.
+
+Львівщина / Lviv region. Made with Natural Earth.
+1:10m Admin 1 v5.1.1 + Roads v5.0.0, public domain.
+https://www.naturalearthdata.com/about/terms-of-use/
+Cropped, simplified and reprojected in atlas.svg. Roads, district boundary and
+route in district.svg retain their attributions and licenses above.
+
+
+
+Engine recordings used in 2.4 are credited in Engine22.txt.
+
+Броварчани · 2.4 · Revazz · Двигуни
+
+The new game engine loops combine original procedural cylinder, manifold and
+starter models with edited, filtered excerpts of these four field recordings.
+Freesound lists each recording under CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+fastson, Diesel-drive.wav
+https://freesound.org/people/fastson/sounds/243783/
+Iridiuss, Diesel engine idle and gas
+https://freesound.org/people/iridiuss/sounds/399773/
+ulose2piranha, WRX - Exhaust sounds
+https://freesound.org/people/ulose2piranha/sounds/273334/
+marcelweiss, S63 AMG V8 Engine Revs
+https://freesound.org/people/marcelweiss/sounds/505321/
+
+Compressor and lift transients in the new cars also use edited Revazz game
+sounds originally generated with OpenAI Sound. Vehicle names in source titles
+identify the field recordings only. There is no association or endorsement.
+*/
