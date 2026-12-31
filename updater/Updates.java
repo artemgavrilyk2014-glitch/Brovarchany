@@ -1,1 +1,103 @@
-package ua.revazz.updates; public class Updates {}
+package ua.revazz.updates;
+import android.webkit.*;
+import android.content.Context;
+import android.os.*;
+import android.util.Base64;
+import android.widget.Toast;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.security.*;
+import java.security.spec.X509EncodedKeySpec;
+import java.util.concurrent.*;
+
+public final class Updates {
+ static final int BASE=263;
+ static final String HOST="https://brovarchany.piledquince128.chatgpt.site/";
+ static final String LOCAL="https://appassets.androidplatform.net/";
+ static final String KEY="MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwWGpdxDDFJNWEMUoHS1MKAWFDzNroUNhkSGgxDe3eGThAN5xsjvJVJXdayMuvElpIZMsHGrxuHHAm7/wLH6bvzODSAx96gdJ7VvftEesXTkgnu6FQOal2fMHTbRON+Q7d3GmSDfVHCxX9sgoN75iJOEN33MIxbbABVdsU6tWn0rEc63o7CTA1N5d1HEQP/ehECNM4iYuJNyc7+PMeL6i8KDBu8stm1aXJqoFaGILUgJnJdtFAdZDQeiNe/CypYBbJ88GjtNNU+PezjKbNjwaPJ0sraDtHV0OXNsiI6mlHHFRgD9tyTHUlJZwktLahGzeNgCoU3GbcJIM7MMGQI2nvQIDAQAB";
+ static final String[] names={"play","audio26.js"};
+ static File root;
+ static Context app;
+ static String[] active;
+ static boolean started;
+ static volatile boolean downloading;
+ static final ExecutorService pool=Executors.newSingleThreadExecutor();
+ static String[] verify(byte[] raw)throws Exception{
+  String[] a=new String(raw,"US-ASCII").trim().split("\n");
+  if(a.length!=4||!a[0].matches("[1-9][0-9]{2,8}")||!a[1].matches("[0-9a-f]{64}")||!a[2].matches("[0-9a-f]{64}"))throw new IOException();
+  Signature sig=Signature.getInstance("SHA256withRSA");
+  sig.initVerify(KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(Base64.decode(KEY,0))));
+  sig.update(("Brovarchany/v1\n"+a[0]+"\n"+a[1]+"\n"+a[2]+"\n").getBytes("US-ASCII"));
+  if(!sig.verify(Base64.decode(a[3],0)))throw new IOException();
+  return a;
+ }
+ static File file(String hash){return new File(root,hash+".bin");}
+ static void copy(InputStream in,OutputStream out,int limit)throws IOException{
+  byte[] b=new byte[65536]; int n;
+  while((n=in.read(b))!=-1){if((limit-=n)<0)throw new IOException();out.write(b,0,n);}
+ }
+ static void get(String path,OutputStream out,int max)throws Exception{
+  HttpURLConnection c=(HttpURLConnection)new URL(HOST+path+"?build="+System.currentTimeMillis()).openConnection();
+  c.setInstanceFollowRedirects(false);c.setUseCaches(false);c.setConnectTimeout(3500);c.setReadTimeout(12000);
+  try{if(c.getResponseCode()!=200)throw new IOException();try(InputStream in=c.getInputStream()){copy(in,out,max);}}
+  finally{c.disconnect();}
+ }
+ static boolean valid(File f,String hash)throws Exception{
+  if(!f.isFile())return false;
+  MessageDigest d=MessageDigest.getInstance("SHA-256");
+  try(InputStream in=new FileInputStream(f)){byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)d.update(b,0,n);}
+  StringBuilder h=new StringBuilder();for(byte b:d.digest())h.append(Integer.toHexString((b&255)+256).substring(1));
+  return hash.equals(h.toString());
+ }
+ static String[] cached(){
+  try(FileInputStream in=new FileInputStream(new File(root,"current"))){
+   ByteArrayOutputStream b=new ByteArrayOutputStream();copy(in,b,2048);String[] a=verify(b.toByteArray());
+   if(Integer.parseInt(a[0])>BASE&&valid(file(a[1]),a[1])&&valid(file(a[2]),a[2]))return a;
+  }catch(Exception ignored){}
+  return null;
+ }
+ static String[] check(String[] old){
+  try{
+   ByteArrayOutputStream b=new ByteArrayOutputStream();get("release.txt",b,2048);String[] a=verify(b.toByteArray());
+   if(Integer.parseInt(a[0])<=(old==null?BASE:Integer.parseInt(old[0])))return old;
+   downloading=true;notice("Завантажуємо оновлення гри…");
+   for(int i=0;i<2;i++){
+    File target=file(a[i+1]);if(valid(target,a[i+1]))continue;
+    File tmp=new File(root,"partial");
+    try(OutputStream out=new FileOutputStream(tmp)){get(names[i],out,32*1024*1024);}
+    if(!valid(tmp,a[i+1])||!tmp.renameTo(target))throw new IOException();
+   }
+   File tmp=new File(root,"next");
+   try(FileOutputStream out=new FileOutputStream(tmp)){out.write(b.toByteArray());out.getFD().sync();}
+   if(!tmp.renameTo(new File(root,"current")))throw new IOException();
+   return a;
+  }catch(Exception ignored){if(downloading)notice("Поки запускаємо поточну версію.");return old;}
+ }
+ static void notice(String msg){new Handler(Looper.getMainLooper()).post(()->Toast.makeText(app,msg,Toast.LENGTH_LONG).show());}
+ static synchronized void start(Context c){
+  if(started)return; started=true;app=c.getApplicationContext();root=new File(app.getFilesDir(),"updates-v1");root.mkdirs();
+  final String[] old=cached();active=old;
+  File[] files=root.listFiles();if(files!=null)for(File f:files)if(f.getName().endsWith(".bin")&&(old==null||(!f.equals(file(old[1]))&&!f.equals(file(old[2])))))f.delete();
+  Future<String[]> work=pool.submit(()->check(old));
+  try{try{active=work.get(2200,TimeUnit.MILLISECONDS);}catch(TimeoutException slow){if(!downloading)throw slow;active=work.get(28,TimeUnit.SECONDS);}if(active!=old)notice("Броварчани оновлено");}
+  catch(Exception slow){pool.execute(()->{try{if(work.get()!=old)notice("Оновлення готове. Воно запрацює після перезапуску гри.");}catch(Exception ignored){}});}
+ }
+ public static WebResourceResponse load(WebView view,WebResourceRequest req){
+  try{
+   String url=req.getUrl().toString();
+   boolean html=url.equals(LOCAL+"index.html")&&req.isForMainFrame();
+   if(!html&&!url.equals(LOCAL+"audio26.js"))return null;
+   start(view.getContext());if(active==null)return null;
+   InputStream in=new FileInputStream(file(active[html?1:2]));
+   if(html){
+    String channel=app.getPackageName().endsWith(".drive")?"android-lite":"android";
+    String tag="<!DOCTYPE html><script>window.broInstall='"+channel+"'</script>";
+    byte[] prefix="<!DOCTYPE html>".getBytes("UTF-8");
+    for(byte b:prefix)if(in.read()!=b){in.close();return null;}
+    in=new SequenceInputStream(new ByteArrayInputStream(tag.getBytes("UTF-8")),in);
+   }
+   return new WebResourceResponse(html?"text/html":"application/javascript","UTF-8",in);
+  }catch(Exception ignored){return null;}
+ }
+}
