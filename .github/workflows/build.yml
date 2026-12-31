@@ -10,17 +10,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 build.py
+      - run: python3 build.py && python3 updater/repack.py
       - name: Verify Android package
         run: |
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$tools/apksigner" verify --verbose Brovarchany-2.6-Normal.apk
-          "$tools/apksigner" verify --verbose Brovarchany-2.6-Lite.apk
-          "$tools/aapt" dump badging Brovarchany-2.6-Lite.apk | grep 'application-label:'
+          "$tools/apksigner" verify --verbose Brovarchany-2.6.3-Normal.apk
+          "$tools/apksigner" verify --verbose Brovarchany-2.6.3-Lite.apk
+          "$tools/aapt" dump badging Brovarchany-2.6.3-Lite.apk | grep 'application-label:'
       - uses: actions/upload-artifact@v4
         with:
           name: Brovarchany-Android
-          path: Brovarchany-2.6-*.apk
+          path: Brovarchany-2.6.3-*.apk
       - name: Enable emulator acceleration
         run: sudo chmod 666 /dev/kvm
       - name: Test installed app on Android 35
@@ -30,19 +30,19 @@ jobs:
           arch: x86_64
           target: google_apis
           emulator-boot-timeout: 240
-          profile: pixel_4
-          ram-size: 3072M
+          profile: pixel_2
+          ram-size: 2048M
           heap-size: 512M
           script: |
-            adb install -r Brovarchany-2.6-Normal.apk
-            adb install -r Brovarchany-2.6-Lite.apk
+            adb install -r Brovarchany-2.6.3-Normal.apk
+            adb install -r Brovarchany-2.6.3-Lite.apk
             adb shell am start -W -n ua.revazz.brovarchany.drive/.DriveActivity
-            sleep 14
+            sleep 7
             adb logcat -d -b crash | tail -80
             adb shell dumpsys activity activities | grep 'ResumedActivity\|topResumedActivity' | head
             adb shell pidof ua.revazz.brovarchany.drive
             adb exec-out screencap -p > startup.png
-            sleep 10
+            sleep 5
             adb shell dumpsys activity activities | grep -E 'ResumedActivity.*ua.revazz.brovarchany.drive' 
             adb shell pidof ua.revazz.brovarchany.drive
       - uses: actions/upload-artifact@v4
