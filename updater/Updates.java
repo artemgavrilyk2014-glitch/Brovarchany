@@ -16,7 +16,7 @@ public final class Updates {
  static final String HOST="https://brovarchany.piledquince128.chatgpt.site/";
  static final String LOCAL="https://appassets.androidplatform.net/";
  static final String KEY="MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwWGpdxDDFJNWEMUoHS1MKAWFDzNroUNhkSGgxDe3eGThAN5xsjvJVJXdayMuvElpIZMsHGrxuHHAm7/wLH6bvzODSAx96gdJ7VvftEesXTkgnu6FQOal2fMHTbRON+Q7d3GmSDfVHCxX9sgoN75iJOEN33MIxbbABVdsU6tWn0rEc63o7CTA1N5d1HEQP/ehECNM4iYuJNyc7+PMeL6i8KDBu8stm1aXJqoFaGILUgJnJdtFAdZDQeiNe/CypYBbJ88GjtNNU+PezjKbNjwaPJ0sraDtHV0OXNsiI6mlHHFRgD9tyTHUlJZwktLahGzeNgCoU3GbcJIM7MMGQI2nvQIDAQAB";
- static final String[] names={"play","audio26.js"};
+ static final String[] names={"game.bin","audio26.js"};
  static File root;
  static Context app;
  static String[] active;

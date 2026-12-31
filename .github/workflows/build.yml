@@ -1,5 +1,8 @@
 name: Brovarchany
-on: [push, workflow_dispatch]
+on:
+  workflow_dispatch:
+  push:
+    paths-ignore: ['updater/**', '.github/workflows/updater.yml', '.github/workflows/public.yml']
 permissions:
   contents: read
 jobs:
@@ -76,3 +79,4 @@ jobs:
         with:
           name: Brovarchany-Windows
           path: Release/
+

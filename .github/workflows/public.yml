@@ -10,12 +10,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          for name in play audio26.js release.txt; do
+          for name in game.bin audio26.js release.txt; do
             curl --max-time 60 -sS -w '%{http_code} %{size_download}\n' "https://brovarchany.piledquince128.chatgpt.site/$name?build=$GITHUB_RUN_ID" -o "$name"
             sha256sum "$name"
           done
           if test -f updater/release.txt; then
             cmp release.txt updater/release.txt
-            echo "$(sed -n '2p' release.txt)  play" | sha256sum -c -
+            echo "$(sed -n '2p' release.txt)  game.bin" | sha256sum -c -
             echo "$(sed -n '3p' release.txt)  audio26.js" | sha256sum -c -
           fi
