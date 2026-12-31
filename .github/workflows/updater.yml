@@ -1,0 +1,29 @@
+name: Compile Android updater
+on:
+  push:
+    paths: ['updater/**', '.github/workflows/updater.yml']
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and attach updater
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y libsmali-java
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          sdk="$ANDROID_HOME/platforms/android-35/android.jar"
+          mkdir classes output
+          javac --release 8 -cp "$sdk" -d classes updater/Updates.java
+          "$tools/d8" --lib "$sdk" --min-api 28 --output output $(find classes -name '*.class')
+          mv output/classes.dex output/classes2.dex
+          java -cp '/usr/share/java/*' org.jf.baksmali.Main disassemble --api 28 updater/base.dex -o src
+          python3 updater/attach.py
+          java -cp '/usr/share/java/*' org.jf.smali.Main assemble --api 28 src -o output/classes.dex
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compiled
+          path: output
