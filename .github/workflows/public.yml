@@ -19,3 +19,34 @@ jobs:
             echo "$(sed -n '2p' release.txt)  game.bin" | sha256sum -c -
             echo "$(sed -n '3p' release.txt)  audio26.js" | sha256sum -c -
           fi
+      - name: Test installation of the signed payload and offline restart
+        run: |
+          sed 's/const base=263/const base=262/' updater/auto.cjs > replay.cjs
+          node <<'JS'
+          const assert=require('node:assert')
+          const up=require('./replay.cjs')
+          ;(async()=>{
+            const run=()=>up.launch('test-profile','bundled',console.log)
+            const result=await run()
+            assert(result.endsWith('/index.html'),result)
+            console.log(result)
+            global.fetch=async()=>{throw Error('offline')}
+            assert.equal(await run(),result)
+          })().catch(e=>{console.error(e);process.exitCode=1})
+          JS
+      - name: Verify online menu in Chrome
+        run: |
+          npm install --no-audit --no-fund puppeteer-core@24
+          node <<'JS'
+          const puppeteer=require('puppeteer-core')
+          ;(async()=>{
+            const browser=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--enable-unsafe-swiftshader']})
+            try{
+              const page=await browser.newPage()
+              page.on('pageerror',error=>console.log(error.message.slice(0,120)))
+              await page.goto('https://brovarchany.piledquince128.chatgpt.site/play?v=263',{waitUntil:'domcontentloaded'})
+              await page.waitForFunction(()=>document.body.innerText.includes('Кар’єра')||document.body.innerText.includes('Рекорди'),{timeout:60000})
+              console.log((await page.evaluate(()=>document.body.innerText)).slice(0,500))
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1})
+          JS
