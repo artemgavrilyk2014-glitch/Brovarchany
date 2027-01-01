@@ -1,0 +1,29 @@
+name: Windows 2.6.9
+on:
+  push:
+    paths: ['.github/workflows/pc269.yml','updater/pc269/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-audit --no-fund puppeteer-core@24
+      - working-directory: updater/pc269
+        run: |
+          curl -fsSL https://brovarchany.piledquince128.chatgpt.site/game.bin -o candidate268.bin
+          if grep -q nova269 candidate268.bin; then cp candidate268.bin new269.bin; else python upgrade269.py && python finish.py && cp ready269.bin new269.bin; fi
+          cp new269.bin ready269.bin
+          node rpctest.cjs
+          curl -fsSL --retry 3 https://github.com/artemgavrilyk2014-glitch/Brovarchany/releases/download/multiplayer-v2.6.5/Brovarchany-2.6.5-Windows-x64.zip -o Brovarchany-2.6.5-Windows-x64.zip
+          python pc269.py
+          node --check pc-check.cjs
+          sha256sum -c win.sha
+          node qa.cjs
+      - working-directory: updater/pc269
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create windows-v2.6.9 Brovarchany-2.6.9-Windows-x64.zip win.sha --title 'БРОВАРЧАНИ 2.6.9 · Windows x64' --notes 'Hyundai Santa Fe 2016 та Нова пошта. Для Discord потрібен Application ID гри.' --latest=false
