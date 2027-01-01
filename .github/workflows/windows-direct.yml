@@ -1,0 +1,42 @@
+name: Windows direct download
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows-direct.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      FILE: Brovarchany-2.6.3-Windows-x64.zip
+      TAG: windows-v2.6.3
+      SHA: 2b76b6db863c465a1a56e2d751f98893f785430eafd4c5bb87e8f334351b059d
+    steps:
+      - name: Reassemble and verify the original published Windows build
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, os, subprocess
+          parts=[["pc26-00.bin", "e10baaca88b13cb95f979177dc2f3d8eb9e3fd6c3fe885aa3d79d0149fd3a1e9"], ["pc26-01.bin", "00bc4a1334885e09af64d4727e388b2e152dab975978ac6c2df6677e632996e1"], ["pc26-02.bin", "14513063a5746f3681ad6865693397fa8959591de5caa3d4b2ac4168183c1842"], ["pc26-03.bin", "8101c6eed7be7e509c74ab3eb3e46379b503678e08381b62d79dce997a7178fc"], ["pc26-04.bin", "92b91a42df07071078fa5867f6c0959f8abd1fd476020e1f043c5491be1bfd77"], ["pc26-05.bin", "742377c324d76f79f61d0e6c82917750b114ef4fde9384bfdadf580f5d234311"], ["pc26-06.bin", "16202b08e09245a606647f788d03d08f8efe5b1c172ebdf0947879e94e7dc574"], ["pc26-07.bin", "ce3def5c02437321cf3bdcfccefb40287730e6fdae2dc52d3743751626ac47f4"], ["pc263-80faff1f21d8fa.bin", "80faff1f21d8fa3b7d90fc8015d5916f5b52c1544f66a4c41cb6d412598516f4"], ["pc263-fd62324bbef304.bin", "fd62324bbef304dac74256537088b04132e76af9587b42d42eaf5f8db9b29acb"]]
+          with open(os.environ['FILE'],'wb') as out:
+              for name, expected in parts:
+                  data=subprocess.check_output(['curl','-fsS','--max-time','90','--retry','3','https://brovarchany.piledquince128.chatgpt.site/'+name])
+                  assert hashlib.sha256(data).hexdigest()==expected,name
+                  out.write(data)
+          PY
+          echo "$SHA  $FILE" | sha256sum -c -
+          unzip -tq "$FILE"
+      - name: Publish once
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" "$FILE" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'БРОВАРЧАНИ 2.6.3 · Windows x64' --notes "Розпакуйте весь архів і запустіть Brovarchany.exe. Гра автоматично перевіряє оновлення під час запуску. SHA-256 — $SHA" --latest=false
+          fi
+      - name: Verify download without authentication
+        run: |
+          curl --retry 4 --retry-all-errors --max-time 180 -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$FILE" -o public.zip
+          echo "$SHA  public.zip" | sha256sum -c -
