@@ -1,0 +1,34 @@
+name: Multiplayer 2.6.5
+on:
+  push:
+    paths: ['.github/workflows/online-release.yml','native/**']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and package clients
+        run: |
+          set -euo pipefail
+          python3 build.py
+          python3 updater/repack.py
+          curl -fsSL --retry 3 https://github.com/artemgavrilyk2014-glitch/Brovarchany/releases/download/windows-v2.6.3/Brovarchany-2.6.3-Windows-x64.zip -o Brovarchany-2.6.3-Windows-x64.zip
+          for f in game.bin audio26.js;do curl -fsS --retry 3 "https://brovarchany.piledquince128.chatgpt.site/$f?build=265" -o "$f";done
+          sha256sum game.bin audio26.js
+          python3 native/android.py
+          python3 native/windows.py
+          sha256sum -c native/SHA256SUMS
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for a in Brovarchany-2.6.5*.apk; do "$tools/apksigner" verify --verbose "$a";done
+      - name: Release clients
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create multiplayer-v2.6.5 Brovarchany-2.6.5-* native/SHA256SUMS --target "$GITHUB_SHA" --title "БРОВАРЧАНИ 2.6.5 · Онлайн" --notes "Android Lite, Normal та Windows x64. Для спільного заїзду виберіть Онлайн і введіть однаковий код кімнати. Оновлюйте ту саму редакцію гри."
+      - name: Check public links
+        run: |
+          mkdir verify && cd verify
+          for f in ../Brovarchany-2.6.5-*; do curl -fsSL --retry 3 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/download/multiplayer-v2.6.5/$(basename "$f")" -O;done
+          sha256sum -c ../native/SHA256SUMS

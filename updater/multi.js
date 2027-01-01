@@ -1,7 +1,19 @@
 (()=>{
 const api='https://brovarchany-online.piledquince128.chatgpt.site/sync'
 const $=i=>document.getElementById(i)
-const web=location.hostname==='brovarchany.piledquince128.chatgpt.site'
+const native=!!window.RevazzRace?.sync||!!window.mokrianyDesktop?.race
+let tx=0
+function sendRace(url,options){
+ if(!native)return fetch(url,options)
+ if(window.mokrianyDesktop?.race)return window.mokrianyDesktop.race(options.body).then(r=>new Response(r.body,{status:r.status}))
+ return new Promise((resolve,reject)=>{
+  const n=++tx
+  const t=setTimeout(()=>reject(Error('timeout')),6200)
+  window.broResponse=(id,status,body)=>{if(id===n){clearTimeout(t);resolve(new Response(body,{status}))}}
+  window.RevazzRace.sync(n,options.body)
+ })
+}
+const web=native||location.hostname==='brovarchany.piledquince128.chatgpt.site'
 let user,active=false,seq=0,timer,peers=[],seen=0,fail=0,started=false,ourId='',state={},lastToast
 function toast(text){let n=$('mpToast');n.textContent=text;n.hidden=false;clearTimeout(lastToast);lastToast=setTimeout(()=>n.hidden=true,4300)}
 function info(msg){$('mpMsg').textContent=msg}
@@ -9,7 +21,7 @@ function exit(msg){
  active=false;seq++;clearTimeout(timer);peers=[];started=false
  $('mpHud').hidden=true;$('mpJoin').disabled=false;$('mpLeave').hidden=true;$('mpJoin').hidden=false
  if(msg){info(msg);if(!$('mpBox').open)toast(msg)}
- if(user)fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...user,leave:true}),keepalive:true}).catch(()=>{})
+ if(user)sendRace(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...user,leave:true}),keepalive:true}).catch(()=>{})
 }
 function open(){
  if(!web){$('mpLocal').hidden=false;$('mpForm').hidden=true}
@@ -19,7 +31,7 @@ async function tick(id){
  if(id!==seq)return
  const ctrl=new AbortController,timeout=setTimeout(()=>ctrl.abort(),6000),before=performance.now()
  try{
- const r=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...user,state}),signal:ctrl.signal})
+ const r=await sendRace(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...user,state}),signal:ctrl.signal})
  const data=await r.json()
  if(id!==seq)return
  if(!r.ok){exit(data.error||'Сервер недоступний');return}
