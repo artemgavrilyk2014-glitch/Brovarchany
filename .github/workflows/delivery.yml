@@ -1,0 +1,19 @@
+name: Santa Fe and delivery drive
+on:
+  push:
+    paths: ['.github/workflows/delivery.yml','updater/qa269/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-audit --no-fund puppeteer-core@24
+      - working-directory: updater/qa269
+        run: |
+          curl -fsSL https://brovarchany.piledquince128.chatgpt.site/game.bin -o candidate268.bin
+          if grep -q nova269 candidate268.bin; then cp candidate268.bin new269.bin; else python upgrade269.py; fi
+          node qa.cjs
