@@ -1,0 +1,15 @@
+name: Test multiplayer
+on:
+  push:
+    paths: ['.github/workflows/race.yml','updater/online-test.cjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-audit --no-fund puppeteer-core@24
+      - run: node updater/online-test.cjs
