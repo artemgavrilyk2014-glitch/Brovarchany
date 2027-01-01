@@ -16,3 +16,14 @@ for f in Path('src').rglob('*.smali'):
  f.write_text(s)
  hits+=1
 assert hits==1,hits
+
+hooks=0
+for f in Path('src').rglob('*.smali'):
+ s=f.read_text()
+ def inject(m):
+  global hooks
+  hooks+=1
+  return '    invoke-static {'+m[1]+'}, Lua/revazz/updates/Updates;->bind(Landroid/webkit/WebView;)V\n'+m[0]
+ updated=re.sub(r'^[ \t]*invoke-virtual \{([vp]\d+), [vp]\d+\}, Landroid/webkit/WebView;->loadUrl\(Ljava/lang/String;\)V',inject,s,flags=re.M)
+ if s!=updated:f.write_text(updated)
+assert hooks>0,hooks

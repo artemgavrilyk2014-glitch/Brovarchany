@@ -1,7 +1,7 @@
 name: Compile Android updater
 on:
   push:
-    paths: ['updater/**', '.github/workflows/updater.yml']
+    paths: ['updater/Updates.java','updater/attach.py','updater/base.dex','.github/workflows/updater.yml']
 permissions:
   contents: read
 jobs:
@@ -27,3 +27,4 @@ jobs:
         with:
           name: compiled
           path: output
+

@@ -100,4 +100,29 @@ public final class Updates {
    return new WebResourceResponse(html?"text/html":"application/javascript","UTF-8",in);
   }catch(Exception ignored){return null;}
  }
+ public static void bind(WebView w){w.addJavascriptInterface(new Race(w),"RevazzRace");}
+ public static class Race{
+  final WebView w;
+  final java.util.concurrent.atomic.AtomicBoolean busy=new java.util.concurrent.atomic.AtomicBoolean();
+  Race(WebView view){w=view;}
+  @android.webkit.JavascriptInterface public void sync(int id,String body){
+   if(body==null||body.length()>1500||!busy.compareAndSet(false,true))return;
+   new Thread(()->{
+    int status=503;String result="{}";HttpURLConnection c=null;
+    try{
+     c=(HttpURLConnection)new URL("https://brovarchany-online.piledquince128.chatgpt.site/sync").openConnection();
+     c.setRequestMethod("POST");c.setInstanceFollowRedirects(false);c.setConnectTimeout(2500);c.setReadTimeout(3000);c.setDoOutput(true);
+     c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("Origin","https://brovarchany.piledquince128.chatgpt.site");
+     try(OutputStream stream=c.getOutputStream()){stream.write(body.getBytes("UTF-8"));}
+     int code=c.getResponseCode();
+     try(InputStream in=code>=400?c.getErrorStream():c.getInputStream()){
+      ByteArrayOutputStream out=new ByteArrayOutputStream();copy(in,out,20000);
+      result=out.toString("UTF-8");status=code;
+     }
+    }catch(Exception ignored){}finally{if(c!=null)c.disconnect();busy.set(false);}
+    final String code="window.broResponse?.("+id+","+status+","+org.json.JSONObject.quote(result)+")";
+    w.post(()->{if((LOCAL+"index.html").equals(w.getUrl()))w.evaluateJavascript(code,null);});
+   }).start();
+  }
+ }
 }
