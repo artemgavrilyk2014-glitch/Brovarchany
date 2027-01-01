@@ -1,0 +1,15 @@
+name: Online rendering smoke
+on:
+  push:
+    paths: ['.github/workflows/smoke.yml','updater/smoke.cjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-audit --no-fund puppeteer-core@24
+      - run: node updater/smoke.cjs
