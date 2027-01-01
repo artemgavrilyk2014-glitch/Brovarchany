@@ -1,0 +1,19 @@
+name: Garage fleet check
+on:
+  push:
+    paths: ['.github/workflows/fleet.yml','updater/qa266/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-audit --no-fund puppeteer-core@24
+      - working-directory: updater/qa266
+        run: |
+          curl -fsSL https://brovarchany.piledquince128.chatgpt.site/game.bin -o game.bin
+          if grep -q buildPeer26 game.bin; then cp game.bin new.bin; else python upgrade.py; fi
+          node qa.cjs
