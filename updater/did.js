@@ -1,3 +1,16 @@
+const lines268=[
+ ['Ну що, козаче, рушаймо!',"Ready, Cossack? Let’s go!"],
+ ['Файно катаєшся!',"Nice driving!"],
+ ['Оце обгін! Аж шапка злетіла!',"What a pass! Blew my hat right off!"],
+ ['Тихіше, я ще пиріжки везу!',"Slow down, I’ve got pies in here!"],
+ ['А я ж казав, що то був паркан!',"I told you that was a fence!"]
+]
+let line268=-1,from268=0
+window.didCaption268=()=>{
+ if(!clip||line268<0||A.did26!==1||A.captions268===false||A.stream24||A.muted||!A.voiceVolume||!A.masterVolume||!A.passenger||!A.replies||Q.state!=='running')return ''
+ const dt=Q.currentTime-from268
+ return dt>=[0,.31,.11,.26,.17][line268]&&dt<[3.09,2.98,3.02,3.15,3.1][line268]?lines268[line268][A.lang==='en'?1:0]:''
+}
 let clip,decoded,pending,run,passed=0,last=-100,welcomed=false,fast=false,hit=false,alternate=false
 const stopGrand=()=>{if(clip){clip.stop();clip=null}}
 window.didFrame26=j=>{
@@ -19,8 +32,8 @@ window.didFrame26=j=>{
   gain.gain.value=Math.min(1.4,1.55*Math.pow(wC(A.voiceVolume,10),.6))
   src.buffer=decoded;src.connect(gain);gain.connect(fB)
   src.onended=()=>{src.disconnect();gain.disconnect();if(src===clip)clip=null}
-  src.start(0,[0,3.6,7.2,10.8,14.4][i],3.57)
-  clip=src;last=t
+  src.start(0,[0,3.45,6.78,10.1,13.55][i],i===4?3.4:3.29)
+  clip=src;line268=i;from268=last=t
  }
  if(j.car.crashed){if(!hit&&welcomed)speak(4);hit=true;return}
  if(!j.drive){stopGrand();return}
