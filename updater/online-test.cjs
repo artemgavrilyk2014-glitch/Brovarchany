@@ -5,7 +5,7 @@ const puppeteer=require('puppeteer-core')
  const site='https://brovarchany.piledquince128.chatgpt.site',server='https://brovarchany-online.piledquince128.chatgpt.site'
  const page=await browser.newPage()
  page.on('pageerror',e=>console.log('UI',e.message.slice(0,120)))
- page.on('requestfailed',r=>console.log('failed',r.url().split('?')[0].slice(0,90),r.failure().errorText))
+ page.on('requestfailed',r=>console.log('failed',r.url().split('?')[0].slice(0,90),r.failure()?.errorText))
  page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,180))})
  await page.goto(server+'/admin')
  await page.waitForSelector('#login')
