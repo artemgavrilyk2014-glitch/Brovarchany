@@ -19,7 +19,7 @@ window.didFrame26=j=>{
   gain.gain.value=Math.min(1.4,1.55*Math.pow(wC(A.voiceVolume,10),.6))
   src.buffer=decoded;src.connect(gain);gain.connect(fB)
   src.onended=()=>{src.disconnect();gain.disconnect();if(src===clip)clip=null}
-  src.start(0,[0,3.45,6.78,10.1,13.55][i],i===4?3.4:3.29)
+  src.start(0,[0,3.6,7.2,10.8,14.4][i],3.57)
   clip=src;last=t
  }
  if(j.car.crashed){if(!hit&&welcomed)speak(4);hit=true;return}
