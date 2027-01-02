@@ -1,0 +1,52 @@
+name: Android Lite and Normal 2.7.0
+on:
+  push:
+    paths: ['v270/android.py','v270/boot.html','v270/inputs.b64','v270/SHA256SUMS','.github/workflows/android270.yml','v270/publish.txt']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - working-directory: v270
+        run: |
+          set -euo pipefail
+          base64 -d inputs.b64 > inputs.zip
+          unzip -o inputs.zip
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for mode in Lite Normal; do
+            file=Brovarchany-2.6.5-$mode.apk
+            curl -fsSL --retry 3 "https://github.com/artemgavrilyk2014-glitch/Brovarchany/releases/download/multiplayer-v2.6.5/$file" -o "$file"
+          done
+          python android.py
+          sha256sum -c SHA256SUMS
+          for mode in Lite Normal; do
+            prev=Brovarchany-2.6.5-$mode.apk
+            next=Brovarchany-2.7.0-$mode.apk
+            "$tools/apksigner" verify --verbose --print-certs "$next"
+            diff <("$tools/apksigner" verify --print-certs "$next") <("$tools/apksigner" verify --print-certs "$prev")
+            "$tools/aapt" dump badging "$next" | head -1 || true
+            unzip -tq "$next"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phones
+          path: v270/Brovarchany-2.7.0-*.apk
+  release:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message,'[mobile-release]')
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: phones
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fsSL --retry 3 https://brovarchany.piledquince128.chatgpt.site/release.txt -o version
+          test "$(head -1 version)" = 270
+          gh release create android-v2.7.0 --repo "$GITHUB_REPOSITORY" Brovarchany-*.apk --title 'БРОВАРЧАНИ 2.7.0 · Android' --notes 'Перший запуск з інтернетом (до 34 МБ). Обери свій варіант Lite або Normal для збереження прогресу. Фізика на Rust/WebAssembly, шифрування локальних ресурсів і 16 карток гаража.' --latest=false

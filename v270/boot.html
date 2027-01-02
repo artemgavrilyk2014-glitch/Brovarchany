@@ -1,0 +1,19 @@
+<!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>БРОВАРЧАНИ</title>
+<style>
+body{margin:0;display:grid;place-items:center;height:100vh;background:radial-gradient(ellipse at top,#1b3852,#06121e 75%);color:white;text-align:center;font:16px system-ui}
+main{max-width:560px;padding:16px}h1{font:bold italic clamp(28px,8vw,60px) system-ui;letter-spacing:-.05em;margin:.25em}p{color:#c8d9e8}small{color:#fac979;font-weight:800;letter-spacing:.12em}progress{width:72%;accent-color:#69cfeb}button{border:0;border-radius:10px;background:#fac979;font:bold 16px system-ui;padding:12px 28px;color:#122232}
+</style>
+<main><small>REVAZZ   /   2.7.0</small><h1>БРОВАРЧАНИ</h1><progress id="bar"></progress><p id="msg">Перевіряємо файли гри…</p><button hidden id="retry">Повторити</button></main>
+<script>
+const msg=document.getElementById('msg'),btn=document.getElementById('retry'),bar=document.getElementById('bar')
+let start=Date.now()
+btn.onclick=()=>{start=Date.now();if(window.RevazzRace?.retryBoot)RevazzRace.retryBoot();else location.reload()}
+function poll(){
+ const status=window.RevazzRace?.bootStatus?.()||'error'
+ if(status==='ready'){location.reload();return}
+ btn.hidden=status!=='error';bar.hidden=!btn.hidden
+ msg.textContent=!btn.hidden?'Не вдалося підготувати гру. Перевір інтернет і вільне місце на телефоні.':Date.now()-start>1900?'Перший запуск потребує інтернету. Завантажуємо й перевіряємо гру та звук (до 34 МБ).':'Перевіряємо файли гри…'
+ setTimeout(poll,400)
+}
+poll()
+</script></html>
