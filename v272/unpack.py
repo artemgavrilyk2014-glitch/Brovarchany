@@ -5,8 +5,8 @@ parts,digest=json.loads(P('list.json').read_text())
 def get(part):
  n,h,g=part
  for i in range(5):
-  b=subprocess.run(['curl','-fsSL','--max-time','100','https://brovarchany.piledquince128.chatgpt.site/'+n+'?pc=272-'+str(i)],capture_output=True).stdout
-  if hashlib.sha256(b).hexdigest()==h:return gzip.decompress(b) if g else b
+  b=subprocess.run(['curl','-fsSL','--max-time','100','https://brovarchany.piledquince128.chatgpt.site/'+n+'?pc=272v2-'+str(i)],capture_output=True).stdout
+  if hashlib.sha256(b).hexdigest()==h:return b[6000000:15000000] if g==2 else gzip.decompress(b) if g else b
   time.sleep(6)
  raise Exception(n)
 with concurrent.futures.ThreadPoolExecutor(4) as pool,open(name,'wb') as f:
