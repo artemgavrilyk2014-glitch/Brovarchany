@@ -1,0 +1,36 @@
+name: Windows 2.7.3
+on:
+  push:
+    paths: ['.github/workflows/windows273.yml','v273/qa.cjs','v273/pack.py','v273/upgrade.cjs']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-audit --no-fund puppeteer-core@24
+      - working-directory: v273
+        run: |
+          for n in $(seq 1 40);do if curl -fsSL "https://brovarchany.piledquince128.chatgpt.site/windows/release.txt?v=273-$n" | grep -q "^273$";then break;fi;sleep 6;done
+          curl -fsSL --retry 3 https://github.com/artemgavrilyk2014-glitch/Brovarchany/releases/download/windows-v2.7.2/Brovarchany-2.7.2-Windows-x64.zip -o Brovarchany-2.7.2-Windows-x64.zip
+          curl -fsSL --retry 3 https://brovarchany.piledquince128.chatgpt.site/windows/game.bin -o game.bin
+          sha256sum -c game.sha
+          python pack.py
+          node upgrade.cjs
+          cp ../v272/sim.cjs .
+          node --check main.cjs
+          node --check auto.cjs
+          node sim.cjs
+          node qa.cjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          path: v273/*.jpg
+          name: pc-screens
+      - working-directory: v273
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create windows-v2.7.3 Brovarchany-2.7.3-Windows-x64.zip win.sha --title 'БРОВАРЧАНИ 2.7.3 · Windows x64' --notes 'Локальні карти 2.7, буфер позицій у спільних заїздах, оновлена фізика на Rust. Розпакуйте в окрему папку й запустіть Brovarchany.exe. Профіль зберігається у попередньому місці.' --latest=false
