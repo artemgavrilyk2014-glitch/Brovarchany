@@ -1,0 +1,18 @@
+name: Windows Rust 272
+on:
+  push:
+    paths: ['v272/core.rs','.github/workflows/rust272.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rustup target add wasm32-unknown-unknown
+          rustc --edition 2021 --test v272/core.rs -o test272
+          ./test272
+          rustc --edition 2021 --crate-type=cdylib --target wasm32-unknown-unknown -C opt-level=3 -C lto=yes -C panic=abort -C strip=symbols v272/core.rs -o drive.wasm
+          sha256sum drive.wasm
+          base64 -w 2000 drive.wasm | sed 's/^/DATA272:/'
