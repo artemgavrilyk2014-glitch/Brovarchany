@@ -1,0 +1,45 @@
+name: Android cold start and offline check
+on:
+  push:
+    paths: ['.github/workflows/emulator270.yml','v270/emulator.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify mobile downloads
+        run: |
+          cd v270
+          for N in $(seq 1 35); do
+            curl -fsSL --retry 2 "https://brovarchany.piledquince128.chatgpt.site/release.txt?run=$N" -o deployed
+            if [ "$(head -1 deployed)" = "270" ];then break;fi
+            sleep 5
+          done
+          test "$(head -1 deployed)" = "270"
+          while read -r hash file;do
+            curl -fsSL --retry 3 "https://brovarchany.piledquince128.chatgpt.site/phone270-${hash:0:16}.bin" -o "$file"
+          done < SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          ram-size: 3072M
+          heap-size: 384M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
+          script: bash v270/emulator.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens270
+          path: screens
