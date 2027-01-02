@@ -13,6 +13,8 @@ jobs:
       - uses: actions/checkout@v4
       - working-directory: v270
         run: |
+          node ../v271/sim.cjs
+          (cd ../v271 && node render.cjs)
           npm install --no-audit --no-fund puppeteer-core@24
           curl -fsSL --retry 3 https://brovarchany.piledquince128.chatgpt.site/game.bin -o ready269.bin
           if grep -q RS270 ready269.bin; then cp ready269.bin game.bin; else

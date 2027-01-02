@@ -53,6 +53,16 @@ const puppeteer=require('puppeteer-core')
  if(q.vehicle!=='santa')throw Error('incorrect car')
  })
  await page.waitForFunction(()=>window.state269.drive)
+ await page.evaluate(()=>{window.didCaption268=()=>'А я ж казав, що то був паркан!'})
+ await page.waitForSelector('#quip.grand271',{visible:true,timeout:15000})
+ console.log('RESULT portrait',await page.$eval('#quip',async e=>{
+  const css=getComputedStyle(e,'::before'),img=new Image()
+  img.src=css.backgroundImage.split('"')[1]
+  await img.decode()
+  const r=e.getBoundingClientRect()
+  if(img.naturalWidth<120||r.width>innerWidth*.44||r.bottom>innerHeight+1||r.left<innerWidth*.27)throw Error('portrait bounds '+JSON.stringify(r))
+  return [img.naturalWidth,r.width,r.height,r.left,r.top]
+ }))
  await page.evaluate(()=>{const [j,q]=window.test269();for(let i=0;i<240;i++)q.step(1/60,{gas:1,mode:'traffic'});console.error('RESULT kmh',q.kmh);if(!Number.isFinite(q.kmh)||q.kmh<1)throw Error('drive')})
  await page.reload({waitUntil:'domcontentloaded'})
  await page.waitForSelector('#mpBox[open]',{timeout:60000})

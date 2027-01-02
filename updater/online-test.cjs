@@ -12,11 +12,11 @@ const puppeteer=require('puppeteer-core')
  await page.goto(site+'/play?online=1',{waitUntil:'domcontentloaded'})
  await page.waitForSelector('#mpBox[open]',{timeout:60000})
  const result=await page.evaluate(async server=>{
- const room='TEST'+Math.random().toString().slice(2,7),gen=name=>({name,room,token:Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,'0')).join(''),state:{model:"santa",track:"nova",x:2,d:41,yaw:0,v:12,drive:true}})
+ const room='TEST'+Math.random().toString().slice(2,7),gen=name=>({name,room,token:Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,'0')).join(''),state:{model:"santa",vx:2.5,stamp:123,lag:35,track:"nova",x:2,d:41,yaw:0,v:12,drive:true}})
  const a=gen('QA-1'),b=gen('QA-2')
  const post=async x=>{const r=await fetch(server+'/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(x)});const data=await r.json();if(!r.ok)throw Error(data.error);return data}
  const first=await post(a),second=await post(b)
- const synced=second.peers.some(x=>x.id===first.id&&x.d===41&&x.model==="santa"&&x.track==="nova")
+ const synced=second.peers.some(x=>x.id===first.id&&x.d===41&&x.tick>0&&x.vx===2.5&&x.stamp===123&&x.lag===35&&x.model==="santa"&&x.track==="nova")
  const scene=!!window.mpFrame,garage=!!window.broPay
  await post({...a,leave:true});await post({...b,leave:true})
  const select=document.getElementById('c-did26'),voice=select?.options[1]?.textContent.includes("Дід")

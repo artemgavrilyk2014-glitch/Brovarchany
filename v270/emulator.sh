@@ -16,10 +16,10 @@ for mode in Lite Normal;do
    adb shell svc data disable
   fi
   adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null
-  for n in $(seq 1 8);do
-   sleep 5
+  for n in $(seq 1 4);do
+   sleep 8
    adb shell pidof "$pkg" >/dev/null || { adb logcat -d -b crash | tail -60;exit 1; }
-   adb shell uiautomator dump /sdcard/screen.xml >/dev/null 2>&1 || true
+   timeout 6 adb shell uiautomator dump /sdcard/screen.xml >/dev/null 2>&1 || true
    adb exec-out cat /sdcard/screen.xml > "screens/$mode-$phase.xml" || true
    if grep -Eq 'Шашки|Подорожі|Нова пошта|Лавина|Гараж' "screens/$mode-$phase.xml"; then break;fi
   done
@@ -28,6 +28,7 @@ for mode in Lite Normal;do
   grep -oE 'text="[^"]{1,95}"' "screens/$mode-$phase.xml"|head -9 || true
   adb logcat -d -b crash | tail -25
   adb logcat -d |grep -E 'chromium.*(Uncaught|WebAssembly|Error|WebGL)|FATAL EXCEPTION|KeyStoreException'|tail -9 || true
+  adb shell dumpsys meminfo "$pkg" | grep TOTAL | head -2 || true
   adb shell am force-stop "$pkg"
  done
 done
