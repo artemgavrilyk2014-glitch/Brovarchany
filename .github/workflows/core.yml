@@ -1,0 +1,30 @@
+name: Build Rust game core and Android vault
+on:
+  push:
+    paths: ['v270/*.java','v270/core.rs','.github/workflows/core.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -eu
+          mkdir classes output
+          rustup target add wasm32-unknown-unknown
+          rustc --edition 2021 --test v270/core.rs -o tests
+          ./tests
+          rustc --edition 2021 --crate-type=cdylib --target wasm32-unknown-unknown -C opt-level=3 -C lto=yes -C panic=abort -C strip=symbols v270/core.rs -o output/drive.wasm
+          node -e "let m=new WebAssembly.Module(require('fs').readFileSync('output/drive.wasm')); console.log(WebAssembly.Module.exports(m));new WebAssembly.Instance(m,{})"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          sdk="$ANDROID_HOME/platforms/android-35/android.jar"
+          javac --release 8 -cp "$sdk" -d classes v270/*.java
+          "$tools/d8" --lib "$sdk" --min-api 28 --output output $(find classes -name '*.class')
+          mv output/classes.dex output/classes2.dex
+          sha256sum output/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core270
+          path: output
