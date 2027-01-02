@@ -1,0 +1,33 @@
+#shop21[data-section=car]:not(.peek) nav{
+ overflow-y:auto!important;overscroll-behavior:contain;scrollbar-width:thin;
+ grid-template-rows:none!important;grid-auto-rows:minmax(83px,1fr)!important;
+ grid-template-columns:repeat(4,minmax(0,1fr))!important;
+ gap:clamp(3px,.45vw,9px)!important;touch-action:pan-y
+}
+#shop21[data-section=car]:not(.peek) nav button[data-model]{
+ box-sizing:border-box!important;display:grid!important;grid-template-rows:minmax(0,1fr) auto auto!important;
+ grid-template-columns:minmax(0,1fr);gap:2px!important;padding:3px 2px 5px!important;
+ height:100%!important;min-width:0;justify-items:center;align-items:center;touch-action:pan-y
+}
+#shop21[data-section=car]:not(.peek) nav button[data-model] img{
+ display:block!important;grid-row:1;min-height:0!important;max-height:100%!important;width:94%!important;
+ height:100%!important;margin:0!important;object-fit:contain;padding-top:6px;box-sizing:border-box
+}
+#shop21[data-section=car]:not(.peek) nav button[data-model] strong,
+#shop21[data-section=car]:not(.peek) nav button[data-model] small{
+ font-size:clamp(10px,min(.77vw,1.55vh),18px)!important;line-height:1.1!important;
+ margin:0!important;white-space:nowrap;max-width:100%;letter-spacing:-.03em;min-height:0
+}
+#shop21[data-section=car]:not(.peek) nav button[data-model=bus] strong{font-size:clamp(9px,.62vw,14px)!important}
+#shop21 .gxHero[data-id=santa] h2{font-size:clamp(16px,2.65vw,66px)!important;white-space:normal;line-height:1.03;max-width:36vw;overflow-wrap:normal}
+@media(max-width:1390px),(max-height:740px){
+ #shop21[data-section=car]:not(.peek) nav{grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:minmax(74px,1fr)!important}
+}
+@media(max-width:940px),(max-height:480px){
+ #shop21[data-section=car]:not(.peek) nav{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:minmax(68px,1fr)!important}
+}
+@media(orientation:portrait){
+ #shop21 .gxHero[data-id=santa] h2{max-width:88vw!important}
+ #shop21[data-section=car]:not(.peek) nav{touch-action:pan-x pan-y}
+ #shop21[data-section=car]:not(.peek) nav button[data-model]{touch-action:pan-x pan-y}
+}

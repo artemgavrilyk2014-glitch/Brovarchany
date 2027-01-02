@@ -1,0 +1,23 @@
+name: Garage thumbnails and Rust driving
+on:
+  push:
+    paths: ['v270/apply.py','v270/garage.css','v270/test.cjs','.github/workflows/garage270.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - working-directory: v270
+        run: |
+          npm install --no-audit --no-fund puppeteer-core@24
+          curl -fsSL --retry 3 https://brovarchany.piledquince128.chatgpt.site/game.bin -o ready269.bin
+          if grep -q RS270 ready269.bin; then cp ready269.bin game.bin; else
+            rustup target add wasm32-unknown-unknown
+            rustc --edition 2021 --crate-type=cdylib --target wasm32-unknown-unknown -C opt-level=3 -C lto=yes -C panic=abort -C strip=symbols core.rs -o drive.wasm
+            python apply.py
+          fi
+          node test.cjs
